@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ExternalLink, Globe, Newspaper, Volume2, X, Sparkles, Tv, Maximize2, Minimize2 } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
@@ -84,10 +84,31 @@ export default function LiveNewsReaderModal({
   const [newsLang, setNewsLang] = useState<"bn" | "en">("bn");
   const [isTvMode, setIsTvMode] = useState(false);
   const [activeArticleIndex, setActiveArticleIndex] = useState(0);
+  const [liveArticles, setLiveArticles] = useState<NewsItem[]>(articles);
+
+  useEffect(() => {
+    if (articles && articles.length > 0) {
+      setLiveArticles(articles);
+    }
+  }, [articles]);
+
+  const handleLangChange = async (lang: "bn" | "en") => {
+    setNewsLang(lang);
+    setActiveArticleIndex(0);
+    try {
+      const res = await fetch(`/api/world/news?lang=${lang}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data?.articles && json.data.articles.length > 0) {
+          setLiveArticles(json.data.articles);
+        }
+      }
+    } catch {}
+  };
 
   const displayList =
-    articles && articles.length > 0
-      ? articles
+    liveArticles && liveArticles.length > 0
+      ? liveArticles
       : newsLang === "bn"
       ? DEFAULT_PROTHOM_ALO_BN
       : DEFAULT_PROTHOM_ALO_EN;
@@ -166,7 +187,7 @@ export default function LiveNewsReaderModal({
                 <button
                   onClick={() => {
                     cyberAudio.playNodeClick();
-                    setNewsLang("bn");
+                    void handleLangChange("bn");
                   }}
                   className={`rounded-lg px-2.5 py-1 transition ${
                     newsLang === "bn"
@@ -179,7 +200,7 @@ export default function LiveNewsReaderModal({
                 <button
                   onClick={() => {
                     cyberAudio.playNodeClick();
-                    setNewsLang("en");
+                    void handleLangChange("en");
                   }}
                   className={`rounded-lg px-2.5 py-1 transition ${
                     newsLang === "en"
