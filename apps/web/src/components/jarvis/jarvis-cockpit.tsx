@@ -12,7 +12,8 @@ import {
   Camera,
   Phone,
   Smartphone,
-  Sparkles
+  Sparkles,
+  Globe
 } from "lucide-react";
 import QuantumNeuralOrb from "./quantum-neural-orb";
 import SatelliteConstellation from "./satellite-constellation";
@@ -25,6 +26,7 @@ import SocialAccountsModal from "./social-accounts-modal";
 import LyraVisionHud from "./lyra-vision-hud";
 import LyraSecureLinkCall from "./lyra-secure-link-call";
 import MobilePhoneModal from "./mobile-phone-modal";
+import ChromeBrowserModal from "./chrome-browser-modal";
 import { cyberAudio } from "./cyber-audio-engine";
 
 interface Props {
@@ -65,6 +67,8 @@ export default function JarvisCockpit({
   const [visionInitialMode, setVisionInitialMode] = useState<"auto" | "brother" | "face">("auto");
   const [isSecureCallOpen, setIsSecureCallOpen] = useState(false);
   const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
+  const [isChromeBrowserOpen, setIsChromeBrowserOpen] = useState(false);
+  const [chromeTargetUrl, setChromeTargetUrl] = useState("https://www.prothomalo.com");
   const [activeCallTarget, setActiveCallTarget] = useState<{
     name: string;
     phone: string;
@@ -218,6 +222,23 @@ export default function JarvisCockpit({
       setIsMobileModalOpen(true);
     } else if (clean.includes("social") || clean.includes("ফেসবুক") || clean.includes("লিঙ্কডইন")) {
       setIsSocialModalOpen(true);
+    } else if (
+      clean.includes("chrome") ||
+      clean.includes("ক্রোম") ||
+      clean.includes("browser") ||
+      clean.includes("ব্রাউজার") ||
+      clean.includes("সাইট পড়") ||
+      clean.includes("পেজ পড়") ||
+      clean.includes("পড়ে শোন") ||
+      clean.includes("লিংক পড়")
+    ) {
+      const extractedTarget = prompt
+        .replace(/ক্রোম ব্রাউজার দিয়ে|ক্রোমে গিয়ে|ব্রাউজারে গিয়ে|ক্রোম দিয়ে|ক্রোম|chrome|browser|ব্রাউজার|পেজটি পড়ে শোনাও|পেজ পড়ে বলো|সাইট পড়ে বলো|পড়ে শোনাও|পড়ে বলো|লিংক দেখো|দেখো তো|পড়ো/gi, "")
+        .trim();
+      if (extractedTarget) {
+        setChromeTargetUrl(extractedTarget);
+      }
+      setIsChromeBrowserOpen(true);
     }
     onSubmitQuery?.(prompt);
   };
@@ -272,10 +293,23 @@ export default function JarvisCockpit({
               cyberAudio.playNodeClick();
               setIsMobileModalOpen(true);
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-[#06180e]/80 text-emerald-300 hover:bg-emerald-500/20 transition shadow-sm"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-[#06180e]/80 text-emerald-300 hover:bg-emerald-500/20 transition shadow-sm cursor-pointer"
             title="Mobile Phone & Contacts Hub"
           >
             <Smartphone size={15} />
+          </button>
+
+          {/* Chrome Web Browser Reader Button */}
+          <button
+            type="button"
+            onClick={() => {
+              cyberAudio.playNodeClick();
+              setIsChromeBrowserOpen(true);
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-[#06180e]/80 text-emerald-300 hover:bg-emerald-500/20 transition shadow-sm cursor-pointer"
+            title="Chrome Web Browser & Live Reader"
+          >
+            <Globe size={15} />
           </button>
 
           {/* Gamepad / Matrix Button */}
@@ -421,6 +455,13 @@ export default function JarvisCockpit({
         isOpen={isMobileModalOpen}
         onClose={() => setIsMobileModalOpen(false)}
         onInitiateCall={handleDirectCall}
+      />
+
+      <ChromeBrowserModal
+        isOpen={isChromeBrowserOpen}
+        onClose={() => setIsChromeBrowserOpen(false)}
+        onReadAloud={(text) => onSubmitQuery?.(text)}
+        initialUrl={chromeTargetUrl}
       />
     </div>
   );

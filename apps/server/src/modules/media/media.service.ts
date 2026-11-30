@@ -1,12 +1,12 @@
 import type { AllMediaOverview, PlatformStats } from "./media.types.js";
 import {
-  INBOUND_MESSAGES,
   LIVE_EVENTS,
   DASHBOARD_STATS,
   type InboundMessage,
   type EventLog,
   type DashboardStats
 } from "./messages.data.js";
+import { dbStoreService, type StoredMessage } from "../database/db-store.service.js";
 
 export class MediaPlatformService {
   private platforms: PlatformStats[] = [
@@ -153,12 +153,45 @@ export class MediaPlatformService {
   }
 
   public getAllInboundMessages(platformFilter?: string): InboundMessage[] {
+    const cached = dbStoreService.getMessagesCached(50);
+    const converted: InboundMessage[] = cached.map((m) => ({
+      id: m.id,
+      platform: (m.platform as any) || "facebook",
+      platformName: m.platformName,
+      senderName: m.senderName,
+      senderRole: m.senderRole,
+      messageText: m.messageText,
+      timeAgo: m.timeAgo,
+      timeShort: m.timeShort,
+      priority: m.priority,
+      read: m.read
+    }));
+
     if (platformFilter) {
-      return INBOUND_MESSAGES.filter(
-        (m) => m.platform.toLowerCase() === platformFilter.toLowerCase()
-      );
+      return converted.filter((m) => m.platform.toLowerCase() === platformFilter.toLowerCase());
     }
-    return INBOUND_MESSAGES;
+    return converted;
+  }
+
+  public async getAllInboundMessagesAsync(platformFilter?: string): Promise<InboundMessage[]> {
+    const stored = await dbStoreService.getMessages(50);
+    const converted: InboundMessage[] = stored.map((m) => ({
+      id: m.id,
+      platform: (m.platform as any) || "facebook",
+      platformName: m.platformName,
+      senderName: m.senderName,
+      senderRole: m.senderRole,
+      messageText: m.messageText,
+      timeAgo: m.timeAgo,
+      timeShort: m.timeShort,
+      priority: m.priority,
+      read: m.read
+    }));
+
+    if (platformFilter) {
+      return converted.filter((m) => m.platform.toLowerCase() === platformFilter.toLowerCase());
+    }
+    return converted;
   }
 
   /**
@@ -263,7 +296,7 @@ export class MediaPlatformService {
       q.includes("unread message") ||
       q.includes("check message")
     ) {
-      if (INBOUND_MESSAGES.length === 0) {
+      if (this.getAllInboundMessages().length === 0) {
         return lang === "bn"
           ? "আপনার কোনো সোশ্যাল মিডিয়া অ্যাকাউন্ট এখনো যুক্ত করা হয়নি।"
           : "None of your social media accounts are connected yet.";

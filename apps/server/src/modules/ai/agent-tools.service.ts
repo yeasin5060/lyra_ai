@@ -5,6 +5,7 @@ import os from "node:os";
 import { worldIntelligenceService } from "../world/world.service.js";
 import { mediaPlatformService } from "../media/media.service.js";
 import { deviceService } from "../device/device.service.js";
+import { chromeReaderService } from "../browser/chrome-reader.service.js";
 
 export interface AgentToolResult {
   toolName: string;
@@ -450,6 +451,30 @@ except Exception as e:
         success: false,
         data: null,
         summary: `Call failed: ${err?.message}`
+      };
+    }
+  }
+
+  /**
+   * Chrome Web Browser Inspector & Live Reader:
+   * Inspects and reads web pages or search results aloud for Lyra voice assistance.
+   */
+  public async inspectChromeWebPage(urlOrQuery: string, lang: "bn" | "en" = "bn"): Promise<AgentToolResult> {
+    try {
+      const pageData = await chromeReaderService.inspectUrlOrQuery(urlOrQuery, lang);
+      const summary = lang === "bn" ? pageData.summaryBangla : pageData.summaryEnglish;
+      return {
+        toolName: "inspect_chrome_web_page",
+        success: true,
+        data: pageData,
+        summary
+      };
+    } catch (err: any) {
+      return {
+        toolName: "inspect_chrome_web_page",
+        success: false,
+        data: null,
+        summary: `Chrome Reader Error: ${err?.message || "Failed to inspect page"}`
       };
     }
   }

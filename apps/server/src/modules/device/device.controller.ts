@@ -25,18 +25,18 @@ export class DeviceController {
     res.json(result);
   }
 
-  public getContacts(_req: Request, res: Response): void {
-    const contacts = deviceService.getContacts();
+  public async getContacts(_req: Request, res: Response): Promise<void> {
+    const contacts = await deviceService.getContactsAsync();
     res.json({ success: true, data: contacts });
   }
 
-  public addContact(req: Request, res: Response): void {
+  public async addContact(req: Request, res: Response): Promise<void> {
     const { name, nameBangla, phone, relationship, color } = req.body;
     if (!name || !phone) {
       res.status(400).json({ success: false, message: "Name and phone number are required" });
       return;
     }
-    const contact = deviceService.addContact({ name, nameBangla, phone, relationship, color });
+    const contact = await deviceService.addContact({ name, nameBangla, phone, relationship, color });
     res.json({ success: true, data: contact });
   }
 

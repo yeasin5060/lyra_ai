@@ -157,6 +157,10 @@ class CyberAudioEngine {
     } catch {}
   }
 
+  public playSuccessChime() {
+    this.playWakeChime();
+  }
+
   /**
    * Gentle descending sleep mode tone.
    */

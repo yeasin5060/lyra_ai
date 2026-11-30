@@ -277,6 +277,17 @@ export class LLMService {
               type: "object",
               properties: {}
             }
+          },
+          {
+            name: "inspect_chrome_web_page",
+            description: "Inspect, browse, and extract full content and paragraphs of any webpage or URL in the Chrome browser, returning a voice-readable summary in Bengali.",
+            input_schema: {
+              type: "object",
+              properties: {
+                urlOrQuery: { type: "string", description: "URL or search topic to inspect in Chrome" }
+              },
+              required: ["urlOrQuery"]
+            }
           }
         ];
 
@@ -318,6 +329,14 @@ export class LLMService {
               const sysRes = await agentToolsService.getSystemInfo(language);
               resSummary = sysRes.summary;
               executedTools.push({ name: "System Metrics", summary: sysRes.summary });
+            } else if (tc.name === "inspect_chrome_web_page") {
+              const target = (tc.input as any)?.urlOrQuery || userPrompt;
+              const bRes = await agentToolsService.inspectChromeWebPage(target, language);
+              resSummary = bRes.summary;
+              executedTools.push({
+                name: "Chrome Browser Inspection",
+                summary: bRes.data?.title ? `${bRes.data.title} (${bRes.data.url})` : bRes.summary.slice(0, 100)
+              });
             }
 
             toolResults.push({
@@ -664,6 +683,36 @@ int main() {
           lang === "bn"
             ? "জি ইয়াসিন স্যার, আপনার ফেসবুক মেসেঞ্জার (yeasin.munshi.980) এবং লিঙ্কডইন কানেকশন থেকে ৬টি সাম্প্রতিক বার্তা পাওয়া গেছে। তানভীর আহমেদ, নাফিসা রহমান ও সিলিকন ভ্যালির ডেভিড স্টার্লিং আপনাকে মেসেজ পাঠিয়েছেন।"
             : "Sir, your synced Facebook Messenger and LinkedIn accounts have new incoming messages from Tanvir Ahmed, Nafisa Rahman, and David Sterling.",
+        executedTools
+      };
+    }
+
+    // 9.1. Chrome Web Browser Inspection & Reading Aloud
+    if (
+      clean.includes("chrome") ||
+      clean.includes("ক্রোম") ||
+      clean.includes("browser") ||
+      clean.includes("ব্রাউজার") ||
+      clean.includes("পেজ পড়") ||
+      clean.includes("সাইট পড়") ||
+      clean.includes("পড়ে বল") ||
+      clean.includes("পড়ে শোন") ||
+      clean.includes("ওয়েব পেজ") ||
+      clean.includes("লিংক") ||
+      clean.includes("http://") ||
+      clean.includes("https://")
+    ) {
+      const pageTarget = prompt
+        .replace(/ক্রোম ব্রাউজার দিয়ে|ক্রোমে গিয়ে|ব্রাউজারে গিয়ে|ক্রোম দিয়ে|ক্রোম|chrome|browser|ব্রাউজার|পেজটি পড়ে শোনাও|পেজ পড়ে বলো|সাইট পড়ে বলো|পড়ে শোনাও|পড়ে বলো|লিংক দেখো|দেখো তো|পড়ো/gi, "")
+        .trim() || prompt;
+
+      const bRes = await agentToolsService.inspectChromeWebPage(pageTarget, lang);
+      executedTools.push({
+        name: "Chrome Browser Inspection",
+        summary: bRes.data?.title ? `${bRes.data.title} (${bRes.data.url})` : bRes.summary.slice(0, 100)
+      });
+      return {
+        reply: bRes.summary,
         executedTools
       };
     }

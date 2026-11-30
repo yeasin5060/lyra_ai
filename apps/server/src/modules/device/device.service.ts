@@ -3,82 +3,9 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import os from "node:os";
 import type { ConnectedDevice, MobileContact, CallSession } from "./device.types.js";
-
-const INITIAL_CONTACTS: MobileContact[] = [
-  {
-    id: "cnt-1",
-    name: "Bhabi",
-    nameBangla: "ভাবি",
-    phone: "+8801700000000",
-    relationship: "Family",
-    avatarLetter: "ভা",
-    color: "#10B981",
-    isFavorite: true
-  },
-  {
-    id: "cnt-2",
-    name: "Tanvir Ahmed",
-    nameBangla: "তানভীর আহমেদ",
-    phone: "+8801812345678",
-    relationship: "Colleague / Lead Dev",
-    avatarLetter: "তা",
-    color: "#3B82F6",
-    isFavorite: true
-  },
-  {
-    id: "cnt-3",
-    name: "Mom",
-    nameBangla: "মা",
-    phone: "+8801711223344",
-    relationship: "Family",
-    avatarLetter: "মা",
-    color: "#EC4899",
-    isFavorite: true
-  },
-  {
-    id: "cnt-4",
-    name: "Father",
-    nameBangla: "বাবা",
-    phone: "+8801711998877",
-    relationship: "Family",
-    avatarLetter: "বা",
-    color: "#8B5CF6",
-    isFavorite: true
-  },
-  {
-    id: "cnt-5",
-    name: "Nafisa Rahman",
-    nameBangla: "নাফিসা রহমান",
-    phone: "+8801912345678",
-    relationship: "Project Manager",
-    avatarLetter: "না",
-    color: "#F59E0B",
-    isFavorite: false
-  },
-  {
-    id: "cnt-6",
-    name: "Choto Bhai",
-    nameBangla: "ছোট ভাই",
-    phone: "+8801755667788",
-    relationship: "Family",
-    avatarLetter: "ছো",
-    color: "#06B6D4",
-    isFavorite: true
-  },
-  {
-    id: "cnt-7",
-    name: "Office Support",
-    nameBangla: "অফিস",
-    phone: "+8801800112233",
-    relationship: "Work",
-    avatarLetter: "অ",
-    color: "#6366F1",
-    isFavorite: false
-  }
-];
+import { dbStoreService } from "../database/db-store.service.js";
 
 export class DeviceService {
-  private contacts: MobileContact[] = [...INITIAL_CONTACTS];
   private activeCall: CallSession | null = null;
 
   /**
@@ -180,10 +107,34 @@ export class DeviceService {
   }
 
   /**
-   * Returns full phonebook contact list.
+   * Returns full phonebook contact list from database store.
    */
   public getContacts(): MobileContact[] {
-    return this.contacts;
+    const list = dbStoreService.getContactsCached();
+    return list.map((c) => ({
+      id: c.id,
+      name: c.name,
+      nameBangla: c.nameBangla,
+      phone: c.phone,
+      relationship: c.relationship,
+      avatarLetter: c.avatarLetter,
+      color: c.color,
+      isFavorite: c.isFavorite
+    }));
+  }
+
+  public async getContactsAsync(): Promise<MobileContact[]> {
+    const list = await dbStoreService.getContacts();
+    return list.map((c) => ({
+      id: c.id,
+      name: c.name,
+      nameBangla: c.nameBangla,
+      phone: c.phone,
+      relationship: c.relationship,
+      avatarLetter: c.avatarLetter,
+      color: c.color,
+      isFavorite: c.isFavorite
+    }));
   }
 
   /**
@@ -193,7 +144,8 @@ export class DeviceService {
     const clean = query.toLowerCase().trim();
     if (!clean) return undefined;
 
-    return this.contacts.find((c) => {
+    const list = this.getContacts();
+    return list.find((c) => {
       const nameMatch = c.name.toLowerCase().includes(clean);
       const bnMatch = c.nameBangla.toLowerCase().includes(clean);
       const phoneMatch = c.phone.replace(/\D/g, "").includes(clean.replace(/\D/g, ""));
@@ -203,17 +155,28 @@ export class DeviceService {
   }
 
   /**
-   * Adds or updates a contact.
+   * Adds or updates a contact in the database.
    */
-  public addContact(contact: Omit<MobileContact, "id">): MobileContact {
-    const newContact: MobileContact = {
-      id: `cnt-${Date.now()}`,
-      ...contact,
-      avatarLetter: contact.nameBangla ? contact.nameBangla.slice(0, 1) : contact.name.slice(0, 1),
-      color: contact.color || "#10B981"
+  public async addContact(contact: Omit<MobileContact, "id">): Promise<MobileContact> {
+    const stored = await dbStoreService.addContact({
+      name: contact.name,
+      nameBangla: contact.nameBangla || contact.name,
+      phone: contact.phone,
+      relationship: contact.relationship,
+      color: contact.color || "#10B981",
+      isFavorite: contact.isFavorite ?? false
+    });
+
+    return {
+      id: stored.id,
+      name: stored.name,
+      nameBangla: stored.nameBangla,
+      phone: stored.phone,
+      relationship: stored.relationship,
+      avatarLetter: stored.avatarLetter,
+      color: stored.color,
+      isFavorite: stored.isFavorite
     };
-    this.contacts.push(newContact);
-    return newContact;
   }
 
   /**
@@ -283,6 +246,7 @@ export class DeviceService {
     };
 
     this.activeCall = session;
+    void dbStoreService.saveCallLog(session);
     return session;
   }
 

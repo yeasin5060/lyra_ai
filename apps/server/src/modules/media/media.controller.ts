@@ -27,9 +27,9 @@ export class MediaController {
     res.json({ success: true, data: platform });
   }
 
-  public getMessages(req: Request, res: Response): void {
+  public async getMessages(req: Request, res: Response): Promise<void> {
     const { platform } = req.query as { platform?: string };
-    const messages = mediaPlatformService.getAllInboundMessages(platform);
+    const messages = await mediaPlatformService.getAllInboundMessagesAsync(platform);
     res.json({
       success: true,
       data: messages

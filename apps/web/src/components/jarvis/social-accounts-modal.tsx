@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ExternalLink,
@@ -186,6 +186,30 @@ export default function SocialAccountsModal({
   onAskAccount
 }: Props) {
   const [activeTab, setActiveTab] = useState<"accounts" | "messages">("messages");
+  const [messages, setMessages] = useState<any[]>(SYNCED_MESSAGES);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetch("/api/media/messages")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.success && Array.isArray(data.data) && data.data.length > 0) {
+            const mapped = data.data.map((m: any) => ({
+              id: m.id,
+              platform: m.platformName || (m.platform === "whatsapp" ? "WhatsApp" : "Facebook Messenger"),
+              sender: m.senderName,
+              role: m.senderRole || "Contact",
+              text: m.messageText,
+              time: m.timeAgo || m.timeShort || "সম্প্রতি",
+              color: m.platform === "linkedin" ? "#0A66C2" : m.platform === "whatsapp" ? "#25D366" : "#1877F2",
+              icon: m.platform === "linkedin" ? Linkedin : m.platform === "whatsapp" ? MessageCircle : Facebook
+            }));
+            setMessages(mapped);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isOpen]);
 
   return (
     <AnimatePresence>
@@ -280,10 +304,10 @@ export default function SocialAccountsModal({
             </button>
           </div>
 
-          {/* Tab 1: Messages Feed */}
+          {/* Tab 1: Messages Feed (Dynamic Real Database Stream) */}
           {activeTab === "messages" && (
             <div className="mt-4 space-y-3 max-h-[380px] overflow-y-auto pr-1">
-              {SYNCED_MESSAGES.map((msg) => {
+              {messages.map((msg) => {
                 const Icon = msg.icon;
                 return (
                   <div

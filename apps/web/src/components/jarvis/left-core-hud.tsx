@@ -125,7 +125,10 @@ export default function LeftCoreHud({
         </div>
 
         {/* Audio Waveform Horizontal Line (Deterministic SSR with Smooth Client Tick) */}
-        <div className="my-3 flex items-center justify-between gap-1 h-5 px-1 rounded-lg bg-[#040d07] border border-emerald-500/20">
+        <div
+          suppressHydrationWarning
+          className="my-3 flex items-center justify-between gap-1 h-5 px-1 rounded-lg bg-[#040d07] border border-emerald-500/20"
+        >
           {Array.from({ length: 24 }).map((_, i) => {
             const factor = isSpeaking ? 0.9 : isListening ? 0.6 : 0.25;
             const wavePhase = mounted ? tick * 0.4 : 0;
@@ -136,6 +139,7 @@ export default function LeftCoreHud({
             return (
               <div
                 key={i}
+                suppressHydrationWarning
                 className="w-1 rounded-full transition-all duration-150"
                 style={{
                   height: `${h}%`,

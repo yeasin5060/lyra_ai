@@ -14,6 +14,7 @@ import integrationsRoutes from "./modules/integrations/integrations.routes.js";
 import visionRoutes from "./modules/vision/vision.routes.js";
 import aiRoutes from "./modules/ai/ai.routes.js";
 import deviceRoutes from "./modules/device/device.routes.js";
+import browserRoutes from "./modules/browser/browser.routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
 
 const app: Express = express();
@@ -60,6 +61,7 @@ app.use("/api/integrations", integrationsRoutes);
 app.use("/api/vision", visionRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/device", deviceRoutes);
+app.use("/api/browser", browserRoutes);
 app.use(errorHandler);
 
 export default app;
