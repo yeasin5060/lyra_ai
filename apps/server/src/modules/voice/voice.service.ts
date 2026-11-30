@@ -7,6 +7,7 @@ import { worldIntelligenceService } from "../world/world.service.js";
 import { visionIntelligenceService } from "../vision/vision.service.js";
 import { llmService } from "../ai/llm.service.js";
 import { codeRunnerService } from "../executor/code-runner.service.js";
+import { deviceService } from "../device/device.service.js";
 
 export interface LanguageDetectionResult {
   language: "bn" | "en" | "mixed";
@@ -466,23 +467,36 @@ export class VoiceService {
       reply = lang === "bn" ? visionResult.spokenFeedback : visionResult.spokenFeedbackEnglish;
       actionPayload = visionResult;
     }
-    // 8. Secure Link Call (Matching Video 4: ZARA/LYRA SECURE LINK call to Bhabi)
+    // 8. Mobile Phone Call & Contact Dialing via Connected Device (ADB & Mobile Bridge)
     else if (
       clean.includes("call") ||
       clean.includes("কল দাও") ||
       clean.includes("কল করো") ||
       clean.includes("ফোন দাও") ||
       clean.includes("ফোন করো") ||
+      clean.includes("ফোন লাগাও") ||
+      clean.includes("ডায়াল") ||
+      clean.includes("dial") ||
       clean.includes("ভাবি") ||
       clean.includes("bhabi") ||
+      clean.includes("তানভীর") ||
+      clean.includes("মা কে") ||
+      clean.includes("মাকে") ||
+      clean.includes("বাবাকে") ||
       clean.includes("secure link") ||
       clean.includes("সিকিউর লিংক")
     ) {
       actionType = "call";
+      const targetQuery = clean
+        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|dial|call/gi, "")
+        .trim();
+
+      const callSession = await deviceService.initiateCall(targetQuery || "ভাবি");
+      actionPayload = callSession;
       reply =
         lang === "bn"
-          ? "জি স্যার, ভাবির সাথে এনক্রিপ্টেড সিকিউর লিংক কল সংযুক্ত করা হচ্ছে..."
-          : "Yes Sir, establishing secure link encrypted voice channel to Bhabi...";
+          ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত মোবাইল দিয়ে ${callSession.contactName} (${callSession.phoneNumber}) নাম্বারে কল দেওয়া হচ্ছে...`
+          : `Yes Yeasin Sir, dialing ${callSession.contactName} (${callSession.phoneNumber}) on your connected mobile phone...`;
     }
     // 8.5 Real-time Python Code Execution & Math Calculation Tool
     else if (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Gamepad2,
   MessageSquare,
@@ -11,6 +11,7 @@ import {
   Newspaper,
   Camera,
   Phone,
+  Smartphone,
   Sparkles
 } from "lucide-react";
 import QuantumNeuralOrb from "./quantum-neural-orb";
@@ -23,6 +24,7 @@ import LiveNewsReaderModal, { type NewsItem } from "./live-news-reader-modal";
 import SocialAccountsModal from "./social-accounts-modal";
 import LyraVisionHud from "./lyra-vision-hud";
 import LyraSecureLinkCall from "./lyra-secure-link-call";
+import MobilePhoneModal from "./mobile-phone-modal";
 import { cyberAudio } from "./cyber-audio-engine";
 
 interface Props {
@@ -62,6 +64,32 @@ export default function JarvisCockpit({
   const [isVisionModalOpen, setIsVisionModalOpen] = useState(false);
   const [visionInitialMode, setVisionInitialMode] = useState<"auto" | "brother" | "face">("auto");
   const [isSecureCallOpen, setIsSecureCallOpen] = useState(false);
+  const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
+  const [activeCallTarget, setActiveCallTarget] = useState<{
+    name: string;
+    phone: string;
+    deviceModel?: string;
+  }>({
+    name: "ভাবি",
+    phone: "+880 1700-000000",
+    deviceModel: "Android Mobile Bridge • Connected"
+  });
+
+  useEffect(() => {
+    const handleCallEvent = (e: any) => {
+      const detail = e.detail;
+      if (detail) {
+        setActiveCallTarget({
+          name: detail.contactName || "মোবাইল কন্টাক্ট",
+          phone: detail.phoneNumber || "+880 1700-000000",
+          deviceModel: "Android Mobile • Connected"
+        });
+        setIsSecureCallOpen(true);
+      }
+    };
+    window.addEventListener("lyra:call", handleCallEvent);
+    return () => window.removeEventListener("lyra:call", handleCallEvent);
+  }, []);
 
   const [newsArticles, setNewsArticles] = useState<NewsItem[]>([
     {
@@ -124,6 +152,20 @@ export default function JarvisCockpit({
     onSubmitQuery?.(prompt);
   };
 
+  const handleDirectCall = (target: string, name?: string, phone?: string) => {
+    setActiveCallTarget({
+      name: name || "মোবাইল কন্টাক্ট",
+      phone: phone || target,
+      deviceModel: "Android Mobile • Connected"
+    });
+    fetch("/api/device/call", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: phone || target })
+    }).catch(() => {});
+    setIsSecureCallOpen(true);
+  };
+
   const handleUserQuery = (prompt: string) => {
     const clean = prompt.toLowerCase();
     if (
@@ -139,10 +181,41 @@ export default function JarvisCockpit({
     } else if (
       clean.includes("call") ||
       clean.includes("কল দাও") ||
+      clean.includes("কল করো") ||
+      clean.includes("ফোন দাও") ||
+      clean.includes("ফোন করো") ||
+      clean.includes("ফোন লাগাও") ||
       clean.includes("ভাবি") ||
+      clean.includes("তানভীর") ||
+      clean.includes("মা কে") ||
+      clean.includes("মাকে") ||
+      clean.includes("বাবাকে") ||
       clean.includes("secure link")
     ) {
+      const targetQuery = clean
+        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|dial|call/gi, "")
+        .trim();
+
+      fetch("/api/device/call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: targetQuery || "ভাবি" })
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data?.success && data.data) {
+            setActiveCallTarget({
+              name: data.data.contactName || "ভাবি",
+              phone: data.data.phoneNumber || "+880 1700-000000",
+              deviceModel: "Android Mobile • Connected"
+            });
+          }
+        })
+        .catch(() => {});
+
       setIsSecureCallOpen(true);
+    } else if (clean.includes("mobile") || clean.includes("মোবাইল") || clean.includes("phone") || clean.includes("ফোন")) {
+      setIsMobileModalOpen(true);
     } else if (clean.includes("social") || clean.includes("ফেসবুক") || clean.includes("লিঙ্কডইন")) {
       setIsSocialModalOpen(true);
     }
@@ -192,6 +265,19 @@ export default function JarvisCockpit({
 
         {/* Right HUD Control Icons matching TV Photo: Gamepad, Chat, Fullscreen, Avatar */}
         <div className="flex items-center gap-2">
+          {/* Mobile Phone Bridge Button */}
+          <button
+            type="button"
+            onClick={() => {
+              cyberAudio.playNodeClick();
+              setIsMobileModalOpen(true);
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/30 bg-[#06180e]/80 text-emerald-300 hover:bg-emerald-500/20 transition shadow-sm"
+            title="Mobile Phone & Contacts Hub"
+          >
+            <Smartphone size={15} />
+          </button>
+
           {/* Gamepad / Matrix Button */}
           <button
             type="button"
@@ -326,7 +412,15 @@ export default function JarvisCockpit({
         isOpen={isSecureCallOpen}
         onClose={() => setIsSecureCallOpen(false)}
         callerName="স্যার"
-        receiverName="ভাবি"
+        receiverName={activeCallTarget.name}
+        phoneNumber={activeCallTarget.phone}
+        deviceModel={activeCallTarget.deviceModel || "Android Mobile Bridge • Connected"}
+      />
+
+      <MobilePhoneModal
+        isOpen={isMobileModalOpen}
+        onClose={() => setIsMobileModalOpen(false)}
+        onInitiateCall={handleDirectCall}
       />
     </div>
   );

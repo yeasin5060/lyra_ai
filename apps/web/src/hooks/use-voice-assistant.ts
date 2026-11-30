@@ -299,6 +299,10 @@ export function useVoiceAssistant() {
             isSleepingRef.current = false;
           }
 
+          if (json.data.actionType === "call" && typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("lyra:call", { detail: json.data.actionPayload }));
+          }
+
           setLastResponse(reply);
           const lyraMsg: VoiceMessage = {
             id: `lyra-${Date.now()}`,

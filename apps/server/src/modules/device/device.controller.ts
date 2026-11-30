@@ -1,0 +1,59 @@
+import type { Request, Response } from "express";
+import { deviceService } from "./device.service.js";
+
+export class DeviceController {
+  public async getStatus(_req: Request, res: Response): Promise<void> {
+    const devices = await deviceService.getConnectedDevices();
+    const activeCall = deviceService.getActiveCall();
+    res.json({
+      success: true,
+      data: {
+        devices,
+        activeCall,
+        primaryDevice: devices[0] || null
+      }
+    });
+  }
+
+  public async connectWireless(req: Request, res: Response): Promise<void> {
+    const { ip, port } = req.body as { ip?: string; port?: number };
+    if (!ip) {
+      res.status(400).json({ success: false, message: "IP address is required" });
+      return;
+    }
+    const result = await deviceService.connectWirelessDevice(ip, port || 5555);
+    res.json(result);
+  }
+
+  public getContacts(_req: Request, res: Response): void {
+    const contacts = deviceService.getContacts();
+    res.json({ success: true, data: contacts });
+  }
+
+  public addContact(req: Request, res: Response): void {
+    const { name, nameBangla, phone, relationship, color } = req.body;
+    if (!name || !phone) {
+      res.status(400).json({ success: false, message: "Name and phone number are required" });
+      return;
+    }
+    const contact = deviceService.addContact({ name, nameBangla, phone, relationship, color });
+    res.json({ success: true, data: contact });
+  }
+
+  public async initiateCall(req: Request, res: Response): Promise<void> {
+    const { target } = req.body as { target?: string };
+    if (!target) {
+      res.status(400).json({ success: false, message: "Target contact name or phone number is required" });
+      return;
+    }
+    const session = await deviceService.initiateCall(target);
+    res.json({ success: true, data: session });
+  }
+
+  public async endCall(_req: Request, res: Response): Promise<void> {
+    const result = await deviceService.endCall();
+    res.json(result);
+  }
+}
+
+export const deviceController = new DeviceController();

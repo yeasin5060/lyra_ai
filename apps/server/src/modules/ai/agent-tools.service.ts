@@ -4,6 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { worldIntelligenceService } from "../world/world.service.js";
 import { mediaPlatformService } from "../media/media.service.js";
+import { deviceService } from "../device/device.service.js";
 
 export interface AgentToolResult {
   toolName: string;
@@ -424,6 +425,33 @@ except Exception as e:
       data: messages,
       summary
     };
+  }
+
+  /**
+   * Mobile Phone Call Placement via Connected Android Device (ADB & Mobile Bridge).
+   */
+  public async placePhoneCall(target: string, lang: "bn" | "en" = "bn"): Promise<AgentToolResult> {
+    try {
+      const session = await deviceService.initiateCall(target);
+      const summary =
+        lang === "bn"
+          ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত মোবাইল দিয়ে ${session.contactName} (${session.phoneNumber}) নাম্বারে কল সফলভাবে ডায়াল করা হয়েছে।`
+          : `Yeasin Sir, placed phone call to ${session.contactName} (${session.phoneNumber}) via connected mobile device.`;
+
+      return {
+        toolName: "place_phone_call",
+        success: true,
+        data: session,
+        summary
+      };
+    } catch (err: any) {
+      return {
+        toolName: "place_phone_call",
+        success: false,
+        data: null,
+        summary: `Call failed: ${err?.message}`
+      };
+    }
   }
 }
 

@@ -9,13 +9,17 @@ interface Props {
   onClose: () => void;
   callerName?: string;
   receiverName?: string;
+  phoneNumber?: string;
+  deviceModel?: string;
 }
 
 export default function LyraSecureLinkCall({
   isOpen,
   onClose,
   callerName = "স্যার",
-  receiverName = "ভাবি"
+  receiverName = "ভাবি",
+  phoneNumber = "+880 1700-000000",
+  deviceModel = "Android Mobile • Connected"
 }: Props) {
   const [seconds, setSeconds] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
@@ -63,6 +67,7 @@ export default function LyraSecureLinkCall({
 
   const handleEndCall = () => {
     cyberAudio.playNodeClick();
+    fetch("/api/device/end-call", { method: "POST" }).catch(() => {});
     onClose();
   };
 
@@ -78,7 +83,7 @@ export default function LyraSecureLinkCall({
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
             <span className="text-xs font-mono text-emerald-400 font-bold uppercase tracking-widest">
-              END-TO-END QUANTUM ENCRYPTION
+              {deviceModel}
             </span>
           </div>
 
@@ -172,9 +177,14 @@ export default function LyraSecureLinkCall({
                   </div>
                 </div>
               </div>
-              <span className="text-base sm:text-lg font-bold tracking-wide text-emerald-300">
-                {receiverName}
-              </span>
+              <div className="text-center">
+                <span className="text-base sm:text-lg font-bold tracking-wide text-emerald-300 block">
+                  {receiverName}
+                </span>
+                <span className="text-xs font-mono text-emerald-400/80 tracking-wider">
+                  {phoneNumber}
+                </span>
+              </div>
             </div>
           </div>
 

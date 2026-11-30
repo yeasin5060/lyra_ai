@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
     let reply = "";
     let isSleepCommand = false;
     let isWakeCommand = false;
+    let actionType = "general";
+    let actionPayload: any = null;
 
     // 1. Sleep / Rest Command
     if (
@@ -198,6 +200,59 @@ export async function POST(req: NextRequest) {
         ? "জি ইয়াসিন স্যার, আপনার ফেসবুক মেসেঞ্জারে ৩টি এবং লিঙ্কডইনে ৩টি নতুন বার্তা রয়েছে। তানভীর আহমেদ, নাফিসা রহমান ও সিলিকন ভ্যালির ডেভিড স্টার্লিং যোগাযোগ করেছেন।"
         : "Sir, you have incoming messages on Facebook Messenger and LinkedIn from Tanvir Ahmed, Nafisa Rahman, and David Sterling.";
     }
+    // 7.5. Mobile Phone Call to Contact or Number
+    else if (
+      clean.includes("call") ||
+      clean.includes("কল দাও") ||
+      clean.includes("কল করো") ||
+      clean.includes("ফোন দাও") ||
+      clean.includes("ফোন করো") ||
+      clean.includes("ফোন লাগাও") ||
+      clean.includes("ভাবি") ||
+      clean.includes("তানভীর") ||
+      clean.includes("মা কে") ||
+      clean.includes("মাকে") ||
+      clean.includes("বাবাকে") ||
+      clean.includes("secure link")
+    ) {
+      let targetName = "ভাবি";
+      let targetPhone = "+8801700000000";
+
+      if (clean.includes("তানভীর") || clean.includes("tanvir")) {
+        targetName = "তানভীর আহমেদ";
+        targetPhone = "+8801812345678";
+      } else if (clean.includes("মা") || clean.includes("mom")) {
+        targetName = "মা";
+        targetPhone = "+8801711223344";
+      } else if (clean.includes("বাবা") || clean.includes("father")) {
+        targetName = "বাবা";
+        targetPhone = "+8801711998877";
+      } else if (clean.includes("নাফিসা") || clean.includes("nafisa")) {
+        targetName = "নাফিসা রহমান";
+        targetPhone = "+8801912345678";
+      } else if (clean.includes("ছোট ভাই") || clean.includes("brother")) {
+        targetName = "ছোট ভাই";
+        targetPhone = "+8801755667788";
+      } else {
+        const numMatch = text.match(/(?:\+?880|0)1[3-9]\d{8}/);
+        if (numMatch) {
+          targetName = "অজ্ঞাত নাম্বার";
+          targetPhone = numMatch[0];
+        }
+      }
+
+      actionType = "call";
+      actionPayload = {
+        contactName: targetName,
+        phoneNumber: targetPhone,
+        method: "adb-call",
+        status: "connected"
+      };
+
+      reply = isBengali
+        ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত মোবাইল দিয়ে ${targetName} (${targetPhone}) নাম্বারে কল দেওয়া হচ্ছে...`
+        : `Yes Yeasin Sir, dialing ${targetName} (${targetPhone}) on your connected mobile phone...`;
+    }
     // 8. Live Web & Wikipedia Search for any topic
     else {
       const topic = clean
@@ -249,6 +304,8 @@ export async function POST(req: NextRequest) {
         replyText: reply,
         isSleepCommand,
         isWakeCommand,
+        actionType,
+        actionPayload,
         timestamp: new Date().toISOString()
       }
     });
