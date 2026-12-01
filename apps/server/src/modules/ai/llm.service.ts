@@ -401,7 +401,19 @@ export class LLMService {
     prompt: string,
     lang: "bn" | "en"
   ): Promise<{ reply: string; executedTools: Array<{ name: string; summary: string }> }> {
-    const clean = prompt.toLowerCase().trim();
+    const wakePrefixMatch = prompt
+      .trim()
+      .match(/^(?:(?:hey|hi|hello|ok|okay|হে|হেই|এই|হাই|হ্যালো|ওকে)\s+)?(?:lyra|layra|lera|lira|laura|লায়রা|লায়রা|লাইরা)(?:[,!?:।\s]+(.*))?$/i);
+    const hasTrailingCommand = wakePrefixMatch && wakePrefixMatch[1] && wakePrefixMatch[1].trim().length > 2;
+    const effectivePrompt = hasTrailingCommand ? wakePrefixMatch[1]!.trim() : prompt;
+    const clean = effectivePrompt.toLowerCase().trim();
+    const isPureWake =
+      Boolean(wakePrefixMatch && !hasTrailingCommand) ||
+      clean === "wake up" ||
+      clean === "জেগে ওঠো" ||
+      clean === "জেগে যাও" ||
+      clean === "এক্টিভ হও";
+
     const executedTools: Array<{ name: string; summary: string }> = [];
 
     // 1. Sleep / Rest Command
@@ -430,29 +442,45 @@ export class LLMService {
       };
     }
 
-    // 2. Wake Up Command
-    if (
-      clean.includes("hey lyra") ||
-      clean.includes("hello lyra") ||
-      clean.includes("ok lyra") ||
-      clean.includes("lyra") ||
-      clean.includes("হে লায়রা") ||
-      clean.includes("হেই লায়রা") ||
-      clean.includes("লায়রা") ||
-      clean.includes("লাইরা") ||
-      clean.includes("wake up") ||
-      clean.includes("জেগে ওঠো") ||
-      clean.includes("ওঠো") ||
-      clean.includes("জেগে যাও") ||
-      clean.includes("উঠে পর") ||
-      clean.includes("উঠে পড়") ||
-      clean.includes("এক্টিভ হও")
-    ) {
+    // 2. Pure Wake Up Greeting (never hijack commands that merely mention LYRA's name)
+    if (isPureWake) {
       return {
         reply:
           lang === "bn"
             ? "জি ইয়াসিন স্যার! আমি জেগে উঠেছি। বলুন, আপনার জন্য কি করতে পারি?"
             : "I am wide awake and ready, Yeasin Sir! What can I do for you?",
+        executedTools
+      };
+    }
+
+    // 2.5. Explicit Chrome Web Browser Inspection & Reading Aloud
+    if (
+      clean.includes("chrome") ||
+      clean.includes("ক্রোম") ||
+      clean.includes("browser") ||
+      clean.includes("ব্রাউজার") ||
+      clean.includes("পেজ পড়") ||
+      clean.includes("সাইট পড়") ||
+      clean.includes("ওয়েব পেজ") ||
+      clean.includes("লিংক পড়") ||
+      clean.includes("http://") ||
+      clean.includes("https://")
+    ) {
+      const pageTarget =
+        effectivePrompt
+          .replace(
+            /ক্রোম ব্রাউজার দিয়ে|ক্রোমে গিয়ে|ব্রাউজারে গিয়ে|ক্রোম দিয়ে|ক্রোম|chrome|browser|ব্রাউজার|পেজটি পড়ে শোনাও|পেজ পড়ে বলো|সাইট পড়ে বলো|পড়ে শোনাও|পড়ে বলো|লিংক দেখো|দেখো তো|পড়ো/gi,
+            ""
+          )
+          .trim() || effectivePrompt;
+
+      const bRes = await agentToolsService.inspectChromeWebPage(pageTarget, lang);
+      executedTools.push({
+        name: "Chrome Browser Inspection",
+        summary: bRes.data?.title ? `${bRes.data.title} (${bRes.data.url})` : bRes.summary.slice(0, 100)
+      });
+      return {
+        reply: bRes.summary,
         executedTools
       };
     }
@@ -677,42 +705,16 @@ int main() {
       clean.includes("message")
     ) {
       const socialRes = agentToolsService.getSocialUpdates(lang);
+      const msgs = Array.isArray(socialRes.data) ? socialRes.data : [];
+      const topNames = [...new Set(msgs.map((m: any) => m.senderName))].slice(0, 4).join(", ");
       executedTools.push({ name: "Social Channels Sync", summary: socialRes.summary });
       return {
         reply:
-          lang === "bn"
-            ? "জি ইয়াসিন স্যার, আপনার ফেসবুক মেসেঞ্জার (yeasin.munshi.980) এবং লিঙ্কডইন কানেকশন থেকে ৬টি সাম্প্রতিক বার্তা পাওয়া গেছে। তানভীর আহমেদ, নাফিসা রহমান ও সিলিকন ভ্যালির ডেভিড স্টার্লিং আপনাকে মেসেজ পাঠিয়েছেন।"
-            : "Sir, your synced Facebook Messenger and LinkedIn accounts have new incoming messages from Tanvir Ahmed, Nafisa Rahman, and David Sterling.",
-        executedTools
-      };
-    }
-
-    // 9.1. Chrome Web Browser Inspection & Reading Aloud
-    if (
-      clean.includes("chrome") ||
-      clean.includes("ক্রোম") ||
-      clean.includes("browser") ||
-      clean.includes("ব্রাউজার") ||
-      clean.includes("পেজ পড়") ||
-      clean.includes("সাইট পড়") ||
-      clean.includes("পড়ে বল") ||
-      clean.includes("পড়ে শোন") ||
-      clean.includes("ওয়েব পেজ") ||
-      clean.includes("লিংক") ||
-      clean.includes("http://") ||
-      clean.includes("https://")
-    ) {
-      const pageTarget = prompt
-        .replace(/ক্রোম ব্রাউজার দিয়ে|ক্রোমে গিয়ে|ব্রাউজারে গিয়ে|ক্রোম দিয়ে|ক্রোম|chrome|browser|ব্রাউজার|পেজটি পড়ে শোনাও|পেজ পড়ে বলো|সাইট পড়ে বলো|পড়ে শোনাও|পড়ে বলো|লিংক দেখো|দেখো তো|পড়ো/gi, "")
-        .trim() || prompt;
-
-      const bRes = await agentToolsService.inspectChromeWebPage(pageTarget, lang);
-      executedTools.push({
-        name: "Chrome Browser Inspection",
-        summary: bRes.data?.title ? `${bRes.data.title} (${bRes.data.url})` : bRes.summary.slice(0, 100)
-      });
-      return {
-        reply: bRes.summary,
+          msgs.length > 0
+            ? lang === "bn"
+              ? `জি ইয়াসিন স্যার, ডাটাবেস অনুযায়ী আপনার ইনবক্সে মোট ${msgs.length}টি সাম্প্রতিক বার্তা রয়েছে। বার্তা পাঠিয়েছেন: ${topNames}। সর্বশেষ বার্তা (${msgs[0]?.senderName}): "${msgs[0]?.messageText}"।`
+              : `Sir, your database has ${msgs.length} recent messages from ${topNames}. Latest from ${msgs[0]?.senderName}: "${msgs[0]?.messageText}".`
+            : socialRes.summary,
         executedTools
       };
     }

@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { llmService } from "./llm.service.js";
 import { codeRunnerService } from "../executor/code-runner.service.js";
+import { dbStoreService } from "../database/db-store.service.js";
 
 export class AIController {
   public getModels(_req: Request, res: Response): void {
@@ -56,6 +57,15 @@ export class AIController {
       const response = await llmService.generateReply(message, history || [], {
         model,
         language
+      });
+
+      void dbStoreService.saveConversation({
+        userQuery: message,
+        assistantReply: response.reply,
+        modelUsed: response.modelUsed,
+        language: response.language,
+        executedTools: response.executedTools || [],
+        latencyMs: response.latencyMs
       });
 
       res.json({

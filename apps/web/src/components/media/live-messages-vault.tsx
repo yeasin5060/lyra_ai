@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Facebook,
   Instagram,
@@ -24,14 +24,26 @@ export interface MessageItem {
   priority: "high" | "normal";
 }
 
-// Clean state: all dummy messages deleted.
-const sampleMessages: MessageItem[] = [];
-
 interface Props {
   onReadMessage: (textToSpeak: string) => void;
 }
 
 export default function LiveMessagesVault({ onReadMessage }: Props) {
+  const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/media/messages")
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setMessages(json.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
   const getPlatformIcon = (platform: string) => {
     switch (platform) {
       case "facebook":
@@ -50,14 +62,16 @@ export default function LiveMessagesVault({ onReadMessage }: Props) {
   };
 
   const handleReadAll = () => {
-    if (sampleMessages.length === 0) {
+    if (messages.length === 0) {
       onReadMessage(
-        "আপনার এখনো কোনো সোশ্যাল মিডিয়া বা মেসেজিং অ্যাকাউন্ট সংযুক্ত করা নেই, তাই এই মুহূর্তে কোনো নতুন মেসেজ আসেনি।"
+        "ডাটাবেসে এই মুহূর্তে কোনো নতুন ইনবাউন্ড মেসেজ নেই।"
       );
     } else {
-      onReadMessage(
-        `আপনার ইনবক্সে মোট ${sampleMessages.length}টি নতুন মেসেজ রয়েছে।`
-      );
+      const top = messages
+        .slice(0, 3)
+        .map((m) => `${m.senderName} (${m.platformName}) লিখেছেন: ${m.messageText}`)
+        .join("। ");
+      onReadMessage(`জি ইয়াসিন স্যার, আপনার ইনবক্সে মোট ${messages.length}টি বার্তা রয়েছে। ${top}`);
     }
   };
 
@@ -72,12 +86,12 @@ export default function LiveMessagesVault({ onReadMessage }: Props) {
           <div>
             <div className="flex items-center gap-2">
               <h4 className="text-base font-bold text-white">Live Inbound Messages Vault</h4>
-              <span className="rounded-full bg-gray-500/20 px-2 py-0.5 text-[10px] font-bold text-gray-400 border border-gray-500/30">
-                {sampleMessages.length} Unread
+              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-500/30">
+                {messages.length} Synced
               </span>
             </div>
             <p className="text-xs text-gray-400">
-              LYRA reads all messages in natural soft voice upon request
+              LYRA reads all database messages in natural soft voice upon request
             </p>
           </div>
         </div>
@@ -93,23 +107,24 @@ export default function LiveMessagesVault({ onReadMessage }: Props) {
 
       {/* Messages List or Clean Empty State */}
       <div className="mt-4">
-        {sampleMessages.length === 0 ? (
+        {loading ? (
+          <div className="p-8 text-center text-xs text-emerald-400 font-mono animate-pulse">
+            ডাটাবেস থেকে মেসেজ লোড হচ্ছে...
+          </div>
+        ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-white/5 bg-white/[0.02] p-8 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/5 border border-white/10 text-gray-400 mb-3">
               <Inbox size={24} />
             </div>
             <h5 className="text-sm font-semibold text-white">কোনো নতুন ইনবাউন্ড মেসেজ নেই</h5>
-            <p className="mt-1.5 max-w-md text-xs text-gray-400 leading-relaxed">
-              আপনার সোশ্যাল মিডিয়া বা মেসেজিং অ্যাকাউন্ট (Facebook, WhatsApp, Instagram, Gmail ইত্যাদি) এখনো কানেক্ট করা হয়নি। অ্যাকাউন্ট যুক্ত করলে নতুন মেসেজ এলে লায়রা আপনাকে স্বয়ংক্রিয়ভাবে জানিয়ে দেবে।
-            </p>
             <div className="mt-4 flex items-center gap-2 text-[11px] text-violet-300 font-mono">
               <ShieldCheck size={14} className="text-emerald-400" />
-              <span>Dummy data removed • Ready for live authorization</span>
+              <span>Real Database Connected • Live Sync Active</span>
             </div>
           </div>
         ) : (
           <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-            {sampleMessages.map((msg) => (
+            {messages.map((msg) => (
               <div
                 key={msg.id}
                 className="group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/[0.03] p-4 transition hover:border-violet-500/40 hover:bg-white/[0.06]"

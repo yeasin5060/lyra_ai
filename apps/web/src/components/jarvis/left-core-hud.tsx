@@ -33,14 +33,6 @@ interface EventLog {
   type: "msg" | "social" | "sys" | "media";
 }
 
-const DEFAULT_EVENTS: EventLog[] = [
-  { id: "1", time: "10:14 PM", text: "তানভীর আহমেদকে টেক্সট করা হয়েছে...", type: "msg" },
-  { id: "2", time: "10:12 PM", text: "নতুন ফেসবুক ফ্রেন্ড রিকোয়েস্ট গৃহীত", type: "social" },
-  { id: "3", time: "10:08 PM", text: "আজ রাত ১১টায় সাক্ষাৎকার অনুষ্ঠিত হবে", type: "media" },
-  { id: "4", time: "10:05 PM", text: "সার্ভার ব্যাকআপ সম্পন্ন: database ok", type: "sys" },
-  { id: "5", time: "09:50 PM", text: "প্রথম আলো লাইভ নিউজ হেডলাইন সিঙ্কড", type: "media" }
-];
-
 export default function LeftCoreHud({
   state = "idle",
   isSleeping = false,
@@ -50,9 +42,20 @@ export default function LeftCoreHud({
 }: Props) {
   const [activeTab, setActiveTab] = useState<"social" | "media" | "tv">("tv");
   const [activeModel, setActiveModel] = useState<"claude" | "gemini">("claude");
-  const [events, setEvents] = useState<EventLog[]>(DEFAULT_EVENTS);
+  const [events, setEvents] = useState<EventLog[]>([]);
   const [tick, setTick] = useState(0);
   const [mounted, setMounted] = useState(false);
+
+  const handleModelSwitch = () => {
+    cyberAudio.playNodeClick();
+    const nextModel = activeModel === "claude" ? "gemini" : "claude";
+    setActiveModel(nextModel);
+    fetch("/api/ai/models", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: nextModel === "claude" ? "claude-3-5-sonnet" : "gemini-2.0-flash" })
+    }).catch(() => {});
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -206,27 +209,30 @@ export default function LeftCoreHud({
           </span>
           <button
             type="button"
-            onClick={() => {
-              cyberAudio.playNodeClick();
-              setActiveModel(activeModel === "claude" ? "gemini" : "claude");
-            }}
+            onClick={handleModelSwitch}
             className="text-emerald-300 hover:text-white underline cursor-pointer"
           >
             Switch
           </button>
         </div>
 
-        {/* Live Timeline Event Log List matching Photo */}
-        <div className="space-y-1.5 font-mono text-[11px]">
-          {events.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-start gap-1.5 rounded-lg bg-white/[0.02] p-1.5 border border-white/5 hover:border-emerald-500/30 transition"
-            >
-              <span className="text-emerald-400 font-bold shrink-0 text-[10px]">● {item.time}</span>
-              <span className="text-gray-300 truncate text-[10px] leading-tight">{item.text}</span>
+        {/* Live Timeline Event Log List */}
+        <div className="space-y-1.5 font-mono text-[11px] min-h-[110px]">
+          {events.length === 0 ? (
+            <div className="text-[10px] text-emerald-400/70 py-6 text-center animate-pulse">
+              সিস্টেম ইভেন্ট লোড হচ্ছে...
             </div>
-          ))}
+          ) : (
+            events.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-start gap-1.5 rounded-lg bg-white/[0.02] p-1.5 border border-white/5 hover:border-emerald-500/30 transition"
+              >
+                <span className="text-emerald-400 font-bold shrink-0 text-[10px]">● {item.time}</span>
+                <span className="text-gray-300 truncate text-[10px] leading-tight">{item.text}</span>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

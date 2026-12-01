@@ -14,10 +14,8 @@ import {
   BookOpen,
   Sparkles,
   Search,
-  CheckCircle2,
   X,
   Clock,
-  Layers,
   FileText
 } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
@@ -25,7 +23,7 @@ import { cyberAudio } from "./cyber-audio-engine";
 interface Props {
   isOpen: boolean;
   onClose: () => void;
-  onReadAloud?: (text: string) => void;
+  onReadAloud?: (text: string, onComplete?: () => void) => void;
   initialUrl?: string;
 }
 
@@ -58,18 +56,10 @@ export default function ChromeBrowserModal({
   initialUrl = "https://www.prothomalo.com"
 }: Props) {
   const [urlInput, setUrlInput] = useState(initialUrl);
-  const [currentUrl, setCurrentUrl] = useState(initialUrl);
   const [isLoading, setIsLoading] = useState(false);
   const [pageData, setPageData] = useState<InspectionData | null>(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [activeTab, setActiveTab] = useState<"reader" | "summary" | "source">("reader");
-
-  // Fetch page inspection on open or initial URL change
-  useEffect(() => {
-    if (isOpen && initialUrl) {
-      handleInspect(initialUrl);
-    }
-  }, [isOpen]);
 
   const handleInspect = async (targetToInspect?: string) => {
     const target = (targetToInspect || urlInput).trim();
@@ -89,8 +79,7 @@ export default function ChromeBrowserModal({
         const json = await res.json();
         if (json.success && json.data) {
           setPageData(json.data);
-          setCurrentUrl(json.data.url);
-          setUrlInput(json.data.url);
+          setUrlInput(json.data.url || target);
           cyberAudio.playSuccessChime();
         }
       }
@@ -100,6 +89,20 @@ export default function ChromeBrowserModal({
       setIsLoading(false);
     }
   };
+
+  // Fetch page inspection on open or initial URL change
+  useEffect(() => {
+    if (isOpen && initialUrl) {
+      setUrlInput(initialUrl);
+      void handleInspect(initialUrl);
+    }
+    if (!isOpen) {
+      setIsSpeaking(false);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+  }, [isOpen, initialUrl]);
 
   const handleVoiceReadout = () => {
     if (!pageData) return;
@@ -111,9 +114,8 @@ export default function ChromeBrowserModal({
       `জি ইয়াসিন স্যার, ${pageData.title} পেজের বিস্তারিত তথ্য পড়ে শোনানো হচ্ছে। ${pageData.paragraphs.slice(0, 3).join(" ")}`;
 
     if (onReadAloud) {
-      onReadAloud(spokenText);
+      onReadAloud(spokenText, () => setIsSpeaking(false));
     } else {
-      // Direct Web Speech API fallback
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(spokenText);

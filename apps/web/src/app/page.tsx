@@ -37,6 +37,7 @@ export default function Home() {
     goToSleep,
     wakeUp,
     processQuery,
+    speakReply,
     testVoice,
     enableAutoVoice
   } = useVoiceAssistant();
@@ -142,6 +143,7 @@ export default function Home() {
               lastResponse={lastResponse}
               onMicClick={handleMicClick}
               onSubmitQuery={handleQuery}
+              onSpeakAloud={speakReply}
               onToggleSleep={handleToggleSleep}
               onTestVoice={testVoice}
               isMuted={isMuted}
@@ -183,7 +185,7 @@ export default function Home() {
               </div>
 
               {/* Live Inbound Messages Vault */}
-              <LiveMessagesVault onReadMessage={(text) => processQuery(text)} />
+              <LiveMessagesVault onReadMessage={(text) => speakReply(text, "bn")} />
 
               {/* Media & Social Command Center */}
               <MediaCommandCenter onAskPlatform={(query) => processQuery(query)} />

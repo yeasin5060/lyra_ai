@@ -8,6 +8,8 @@ import { visionIntelligenceService } from "../vision/vision.service.js";
 import { llmService } from "../ai/llm.service.js";
 import { codeRunnerService } from "../executor/code-runner.service.js";
 import { deviceService } from "../device/device.service.js";
+import { chromeReaderService } from "../browser/chrome-reader.service.js";
+import { dbStoreService } from "../database/db-store.service.js";
 
 export interface LanguageDetectionResult {
   language: "bn" | "en" | "mixed";
@@ -34,7 +36,7 @@ export interface VoiceProcessResult {
   replyText: string;
   isSleepCommand?: boolean;
   isWakeCommand?: boolean;
-  actionType?: "news" | "weather" | "search" | "social" | "vision" | "call" | "general";
+  actionType?: "news" | "weather" | "search" | "social" | "vision" | "call" | "browser" | "general";
   actionPayload?: unknown;
   voiceConfig: {
     pitch: number;
@@ -280,6 +282,7 @@ export class VoiceService {
     forcedLanguage?: "bn" | "en" | "auto",
     history?: Array<{ role: "user" | "assistant" | "system"; content: string }>
   ): Promise<VoiceProcessResult> {
+    const startedAt = Date.now();
     const detection = this.detectLanguage(text);
     const lang =
       forcedLanguage && forcedLanguage !== "auto"
@@ -288,11 +291,24 @@ export class VoiceService {
         ? "bn"
         : "en";
 
-    const clean = text.toLowerCase().trim();
+    // Strip optional wake greeting prefix if a real command follows it (e.g. "Hey LYRA, open Chrome...")
+    const wakePrefixMatch = text
+      .trim()
+      .match(/^(?:(?:hey|hi|hello|ok|okay|হে|হেই|এই|হাই|হ্যালো|ওকে)\s+)?(?:lyra|layra|lera|lira|laura|লায়রা|লায়রা|লাইরা)(?:[,!?:।\s]+(.*))?$/i);
+    const hasTrailingCommand = wakePrefixMatch && wakePrefixMatch[1] && wakePrefixMatch[1].trim().length > 2;
+    const effectiveText = hasTrailingCommand ? wakePrefixMatch[1]!.trim() : text;
+    const clean = effectiveText.toLowerCase().trim();
+    const isPureWakePhrase =
+      Boolean(wakePrefixMatch && !hasTrailingCommand) ||
+      clean === "wake up" ||
+      clean === "জেগে ওঠো" ||
+      clean === "জেগে যাও" ||
+      clean === "এক্টিভ হও";
+
     let reply = "";
     let isSleepCommand = false;
     let isWakeCommand = false;
-    let actionType: "news" | "weather" | "search" | "social" | "vision" | "call" | "general" = "general";
+    let actionType: "news" | "weather" | "search" | "social" | "vision" | "call" | "browser" | "general" = "general";
     let actionPayload: unknown = null;
 
     // 1. Sleep / Rest Mode Command
@@ -326,30 +342,39 @@ export class VoiceService {
           ? "জি ইয়াসিন স্যার, আমি এখন রেস্ট নিচ্ছি। আপনার প্রয়োজন হলে শুধু 'Hey LYRA' বলবেন, আমি সাথে সাথে সজাগ হয়ে যাব।"
           : "Understood Sir, entering rest mode now. Whenever you need me again, just say 'Hey LYRA' and I will wake right up!";
     }
-    // 2. Wake Up Command
-    else if (
-      clean.includes("hey lyra") ||
-      clean.includes("hello lyra") ||
-      clean.includes("ok lyra") ||
-      clean.includes("lyra") ||
-      clean.includes("হে লায়রা") ||
-      clean.includes("হেই লায়রা") ||
-      clean.includes("লায়রা") ||
-      clean.includes("লাইরা") ||
-      clean.includes("wake up") ||
-      clean.includes("জেগে ওঠো") ||
-      clean.includes("ওঠো") ||
-      clean.includes("জেগে যাও") ||
-      clean.includes("উঠে পর") ||
-      clean.includes("উঠে পড়") ||
-      clean.includes("এক্টিভ হও") ||
-      clean.includes("active")
-    ) {
+    // 2. Pure Wake Up Greeting
+    else if (isPureWakePhrase) {
       isWakeCommand = true;
       reply =
         lang === "bn"
           ? "জি ইয়াসিন স্যার! আমি জেগে উঠেছি। বলুন, আপনার জন্য কি করতে পারি?"
           : "I am wide awake and ready, Yeasin Sir! What can I do for you?";
+    }
+    // 2.5. Chrome Web Browser Inspection & Reading Aloud
+    else if (
+      clean.includes("chrome") ||
+      clean.includes("ক্রোম") ||
+      clean.includes("browser") ||
+      clean.includes("ব্রাউজার") ||
+      clean.includes("পেজ পড়") ||
+      clean.includes("সাইট পড়") ||
+      clean.includes("ওয়েব পেজ") ||
+      clean.includes("লিংক পড়") ||
+      clean.includes("http://") ||
+      clean.includes("https://")
+    ) {
+      actionType = "browser";
+      const pageTarget =
+        effectiveText
+          .replace(
+            /ক্রোম ব্রাউজার দিয়ে|ক্রোমে গিয়ে|ব্রাউজারে গিয়ে|ক্রোম দিয়ে|ক্রোম|chrome|browser|ব্রাউজার|পেজটি পড়ে শোনাও|পেজ পড়ে বলো|সাইট পড়ে বলো|পড়ে শোনাও|পড়ে বলো|লিংক দেখো|দেখো তো|পড়ো/gi,
+            ""
+          )
+          .trim() || effectiveText;
+
+      const browserData = await chromeReaderService.inspectUrlOrQuery(pageTarget, lang);
+      reply = lang === "bn" ? browserData.summaryBangla : browserData.summaryEnglish;
+      actionPayload = browserData;
     }
     // 3. Live Breaking News / Prothom Alo / Country Situation
     else if (
@@ -469,22 +494,19 @@ export class VoiceService {
     }
     // 8. Mobile Phone Call & Contact Dialing via Connected Device (ADB & Mobile Bridge)
     else if (
-      clean.includes("call") ||
-      clean.includes("কল দাও") ||
-      clean.includes("কল করো") ||
-      clean.includes("ফোন দাও") ||
-      clean.includes("ফোন করো") ||
-      clean.includes("ফোন লাগাও") ||
-      clean.includes("ডায়াল") ||
-      clean.includes("dial") ||
-      clean.includes("ভাবি") ||
-      clean.includes("bhabi") ||
-      clean.includes("তানভীর") ||
-      clean.includes("মা কে") ||
-      clean.includes("মাকে") ||
-      clean.includes("বাবাকে") ||
-      clean.includes("secure link") ||
-      clean.includes("সিকিউর লিংক")
+      !clean.includes("মেসেজ") &&
+      !clean.includes("message") &&
+      !clean.includes("মেসেঞ্জার") &&
+      (clean.includes("call") ||
+        clean.includes("কল দাও") ||
+        clean.includes("কল করো") ||
+        clean.includes("ফোন দাও") ||
+        clean.includes("ফোন করো") ||
+        clean.includes("ফোন লাগাও") ||
+        clean.includes("ডায়াল") ||
+        clean.includes("dial") ||
+        clean.includes("secure link") ||
+        clean.includes("সিকিউর লিংক"))
     ) {
       actionType = "call";
       const targetQuery = clean
@@ -585,6 +607,15 @@ export class VoiceService {
             "Victoria",
             "en-US-Female"
           ];
+
+    void dbStoreService.saveConversation({
+      userQuery: text,
+      assistantReply: reply,
+      modelUsed: "lyra-voice-orchestrator",
+      language: lang,
+      executedTools: [{ name: actionType, summary: reply.slice(0, 120) }],
+      latencyMs: Date.now() - startedAt
+    });
 
     return {
       inputTranscript: text,

@@ -34,8 +34,20 @@ export async function POST(req: NextRequest) {
       // Backend is offline, continue to Next.js intelligent router
     }
 
-    const clean = text.toLowerCase().trim();
+    // Strip optional wake greeting prefix if a real command follows it
+    const wakePrefixMatch = text
+      .trim()
+      .match(/^(?:(?:hey|hi|hello|ok|okay|হে|হেই|এই|হাই|হ্যালো|ওকে)\s+)?(?:lyra|layra|lera|lira|laura|লায়রা|লায়রা|লাইরা)(?:[,!?:।\s]+(.*))?$/i);
+    const hasTrailingCommand = wakePrefixMatch && wakePrefixMatch[1] && wakePrefixMatch[1].trim().length > 2;
+    const effectiveText = hasTrailingCommand ? wakePrefixMatch[1]!.trim() : text;
+    const clean = effectiveText.toLowerCase().trim();
     const isBengali = /[\u0980-\u09FF]/.test(text) || language === "bn";
+    const isPureWakePhrase =
+      Boolean(wakePrefixMatch && !hasTrailingCommand) ||
+      clean === "wake up" ||
+      clean === "জেগে ওঠো" ||
+      clean === "জেগে যাও" ||
+      clean === "এক্টিভ হও";
 
     let reply = "";
     let isSleepCommand = false;
@@ -70,29 +82,38 @@ export async function POST(req: NextRequest) {
         ? "জি ইয়াসিন স্যার, আমি এখন রেস্ট নিচ্ছি। আপনার প্রয়োজন হলে শুধু 'Hey LYRA' বলবেন, আমি সাথে সাথে সজাগ হয়ে যাব।"
         : "Understood Sir, entering rest mode now. Whenever you need me again, just say 'Hey LYRA' and I will wake right up!";
     }
-    // 2. Wake Up Command
-    else if (
-      clean.includes("hey lyra") ||
-      clean.includes("hello lyra") ||
-      clean.includes("ok lyra") ||
-      clean.includes("lyra") ||
-      clean.includes("হে লায়রা") ||
-      clean.includes("হেই লায়রা") ||
-      clean.includes("লায়রা") ||
-      clean.includes("লাইরা") ||
-      clean.includes("wake up") ||
-      clean.includes("জেগে ওঠো") ||
-      clean.includes("ওঠো") ||
-      clean.includes("জেগে যাও") ||
-      clean.includes("উঠে পর") ||
-      clean.includes("উঠে পড়") ||
-      clean.includes("এক্টিভ হও") ||
-      clean.includes("active")
-    ) {
+    // 2. Pure Wake Up Greeting
+    else if (isPureWakePhrase) {
       isWakeCommand = true;
       reply = isBengali
         ? "জি ইয়াসিন স্যার! আমি জেগে উঠেছি। বলুন, আপনার জন্য কি করতে পারি?"
         : "I am wide awake and ready, Yeasin Sir! What can I do for you?";
+    }
+    // 2.5. Chrome Web Browser Inspection & Reading
+    else if (
+      clean.includes("chrome") ||
+      clean.includes("ক্রোম") ||
+      clean.includes("browser") ||
+      clean.includes("ব্রাউজার") ||
+      clean.includes("পেজ পড়") ||
+      clean.includes("সাইট পড়") ||
+      clean.includes("লিংক পড়") ||
+      clean.includes("http://") ||
+      clean.includes("https://")
+    ) {
+      const pageTarget =
+        effectiveText
+          .replace(
+            /ক্রোম ব্রাউজার দিয়ে|ক্রোমে গিয়ে|ব্রাউজারে গিয়ে|ক্রোম দিয়ে|ক্রোম|chrome|browser|ব্রাউজার|পেজটি পড়ে শোনাও|পেজ পড়ে বলো|সাইট পড়ে বলো|পড়ে শোনাও|পড়ে বলো|লিংক দেখো|দেখো তো|পড়ো/gi,
+            ""
+          )
+          .trim() || effectiveText;
+
+      actionType = "browser";
+      actionPayload = { url: pageTarget, query: pageTarget };
+      reply = isBengali
+        ? `জি ইয়াসিন স্যার, ক্রোম ব্রাউজারে "${pageTarget}" খোলা হচ্ছে এবং বিস্তারিত পড়ে শোনাচ্ছি।`
+        : `Yes Yeasin Sir, inspecting "${pageTarget}" in Chrome browser now.`;
     }
     // 3. Live Weather Report (Open-Meteo)
     else if (
@@ -202,18 +223,18 @@ export async function POST(req: NextRequest) {
     }
     // 7.5. Mobile Phone Call to Contact or Number
     else if (
-      clean.includes("call") ||
-      clean.includes("কল দাও") ||
-      clean.includes("কল করো") ||
-      clean.includes("ফোন দাও") ||
-      clean.includes("ফোন করো") ||
-      clean.includes("ফোন লাগাও") ||
-      clean.includes("ভাবি") ||
-      clean.includes("তানভীর") ||
-      clean.includes("মা কে") ||
-      clean.includes("মাকে") ||
-      clean.includes("বাবাকে") ||
-      clean.includes("secure link")
+      !clean.includes("মেসেজ") &&
+      !clean.includes("message") &&
+      !clean.includes("মেসেঞ্জার") &&
+      (clean.includes("call") ||
+        clean.includes("কল দাও") ||
+        clean.includes("কল করো") ||
+        clean.includes("ফোন দাও") ||
+        clean.includes("ফোন করো") ||
+        clean.includes("ফোন লাগাও") ||
+        clean.includes("ডায়াল") ||
+        clean.includes("dial") ||
+        clean.includes("secure link"))
     ) {
       let targetName = "ভাবি";
       let targetPhone = "+8801700000000";

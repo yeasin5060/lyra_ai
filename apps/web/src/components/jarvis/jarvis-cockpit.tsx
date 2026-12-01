@@ -6,13 +6,7 @@ import {
   MessageSquare,
   Maximize,
   Minimize,
-  Radio,
-  Share2,
-  Newspaper,
-  Camera,
-  Phone,
   Smartphone,
-  Sparkles,
   Globe
 } from "lucide-react";
 import QuantumNeuralOrb from "./quantum-neural-orb";
@@ -36,6 +30,7 @@ interface Props {
   lastResponse?: string | null;
   onMicClick?: () => void;
   onSubmitQuery?: (query: string) => void;
+  onSpeakAloud?: (text: string, lang: "bn" | "en", onComplete?: () => void) => void;
   onToggleSleep?: () => void;
   onTestVoice?: () => void;
   isMuted?: boolean;
@@ -51,6 +46,7 @@ export default function JarvisCockpit({
   lastResponse = null,
   onMicClick,
   onSubmitQuery,
+  onSpeakAloud,
   onToggleSleep,
   onTestVoice,
   isMuted = false,
@@ -91,28 +87,23 @@ export default function JarvisCockpit({
         setIsSecureCallOpen(true);
       }
     };
+    const handleBrowserEvent = (e: any) => {
+      const detail = e.detail;
+      const target = detail?.url || detail?.query;
+      if (target) {
+        setChromeTargetUrl(target);
+      }
+      setIsChromeBrowserOpen(true);
+    };
     window.addEventListener("lyra:call", handleCallEvent);
-    return () => window.removeEventListener("lyra:call", handleCallEvent);
+    window.addEventListener("lyra:browser", handleBrowserEvent);
+    return () => {
+      window.removeEventListener("lyra:call", handleCallEvent);
+      window.removeEventListener("lyra:browser", handleBrowserEvent);
+    };
   }, []);
 
-  const [newsArticles, setNewsArticles] = useState<NewsItem[]>([
-    {
-      id: "prothomalo-1",
-      title: "বাংলাদেশ টেক ও এআই সেক্টরে তরুণ ডেভেলপারদের উদ্ভাবনী উদ্যোগ বৃদ্ধি",
-      snippet: "আন্তর্জাতিক বাজারে বাংলাদেশি এআই সফটওয়্যার ও অটোমেশন সলিউশনের গ্রহণযোগ্যতা বাড়ছে। তরুণ উদ্যোক্তারা নতুন স্টার্টআপ গড়ে তুলছেন।",
-      source: "Prothom Alo / প্রথম আলো",
-      sourceUrl: "https://www.prothomalo.com",
-      publishedAt: "আজকের তাজা খবর"
-    },
-    {
-      id: "tech-2",
-      title: "গ্লোবাল এআই ও ক্লাউড অটোমেশনে ওপেন সোর্স প্রযুক্তির নতুন বিপ্লব",
-      snippet: "নেক্সট-জেন লার্জ ল্যাঙ্গুয়েজ মডেল ও ভয়েস অ্যাসিস্ট্যান্ট প্ল্যাটফর্মগুলো দৈনন্দিন কর্মজীবনকে আরও দ্রুত এবং স্বয়ংক্রিয় করে তুলছে।",
-      source: "Tech News BD",
-      sourceUrl: "https://www.thedailystar.net",
-      publishedAt: "আজকের প্রধান খবর"
-    }
-  ]);
+  const [newsArticles, setNewsArticles] = useState<NewsItem[]>([]);
 
   const toggleFullscreen = () => {
     cyberAudio.playNodeClick();
@@ -183,18 +174,18 @@ export default function JarvisCockpit({
       setVisionInitialMode(clean.includes("ছোট ভাই") ? "brother" : "auto");
       setIsVisionModalOpen(true);
     } else if (
-      clean.includes("call") ||
-      clean.includes("কল দাও") ||
-      clean.includes("কল করো") ||
-      clean.includes("ফোন দাও") ||
-      clean.includes("ফোন করো") ||
-      clean.includes("ফোন লাগাও") ||
-      clean.includes("ভাবি") ||
-      clean.includes("তানভীর") ||
-      clean.includes("মা কে") ||
-      clean.includes("মাকে") ||
-      clean.includes("বাবাকে") ||
-      clean.includes("secure link")
+      !clean.includes("মেসেজ") &&
+      !clean.includes("message") &&
+      !clean.includes("মেসেঞ্জার") &&
+      (clean.includes("call") ||
+        clean.includes("কল দাও") ||
+        clean.includes("কল করো") ||
+        clean.includes("ফোন দাও") ||
+        clean.includes("ফোন করো") ||
+        clean.includes("ফোন লাগাও") ||
+        clean.includes("ডায়াল") ||
+        clean.includes("dial") ||
+        clean.includes("secure link"))
     ) {
       const targetQuery = clean
         .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|dial|call/gi, "")
@@ -426,7 +417,7 @@ export default function JarvisCockpit({
         isOpen={isNewsModalOpen}
         onClose={() => setIsNewsModalOpen(false)}
         articles={newsArticles}
-        onReadAloud={(text) => onSubmitQuery?.(text)}
+        onReadAloud={(text) => (onSpeakAloud ? onSpeakAloud(text, "bn") : onSubmitQuery?.(text))}
       />
 
       <SocialAccountsModal
@@ -438,7 +429,7 @@ export default function JarvisCockpit({
       <LyraVisionHud
         isOpen={isVisionModalOpen}
         onClose={() => setIsVisionModalOpen(false)}
-        onSpeakFeedback={(text) => onSubmitQuery?.(text)}
+        onSpeakFeedback={(text) => (onSpeakAloud ? onSpeakAloud(text, "bn") : onSubmitQuery?.(text))}
         initialMode={visionInitialMode}
       />
 
@@ -460,7 +451,9 @@ export default function JarvisCockpit({
       <ChromeBrowserModal
         isOpen={isChromeBrowserOpen}
         onClose={() => setIsChromeBrowserOpen(false)}
-        onReadAloud={(text) => onSubmitQuery?.(text)}
+        onReadAloud={(text, onComplete) =>
+          onSpeakAloud ? onSpeakAloud(text, "bn", onComplete) : onSubmitQuery?.(text)
+        }
         initialUrl={chromeTargetUrl}
       />
     </div>

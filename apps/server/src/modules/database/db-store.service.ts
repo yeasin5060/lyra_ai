@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
 import fs from "node:fs/promises";
 import path from "node:path";
-import os from "node:os";
-import { MessageModel, type IMessage } from "../../models/message.model.js";
-import { ContactModel, type IContact } from "../../models/contact.model.js";
-import { CallLogModel, type ICallLog } from "../../models/call-log.model.js";
-import { ConversationModel, type IConversation } from "../../models/conversation.model.js";
+import { fileURLToPath } from "node:url";
+import { MessageModel } from "../../models/message.model.js";
+import { ContactModel } from "../../models/contact.model.js";
+import { CallLogModel } from "../../models/call-log.model.js";
+import { ConversationModel } from "../../models/conversation.model.js";
 
 export interface StoredMessage {
   id: string;
@@ -283,7 +283,8 @@ export class DatabaseStoreService {
   };
 
   constructor() {
-    this.localStorePath = path.resolve(process.cwd(), "data/lyra_real_db.json");
+    const currentDir = path.dirname(fileURLToPath(import.meta.url));
+    this.localStorePath = path.resolve(currentDir, "../../../data/lyra_real_db.json");
     this.inMemoryCache = {
       messages: [...REAL_SEED_MESSAGES],
       contacts: [...REAL_SEED_CONTACTS],
@@ -344,15 +345,32 @@ export class DatabaseStoreService {
       const cntModel = ContactModel as any;
 
       const msgCount = await msgModel.countDocuments();
-      if (msgCount === 0) {
-        await msgModel.insertMany(this.inMemoryCache.messages);
+      if (msgCount === 0 && this.inMemoryCache.messages.length > 0) {
+        const cleanMsgs = this.inMemoryCache.messages.map(({ id: _id, ...rest }) => rest);
+        await msgModel.insertMany(cleanMsgs);
       }
 
       const cntCount = await cntModel.countDocuments();
-      if (cntCount === 0) {
-        await cntModel.insertMany(this.inMemoryCache.contacts);
+      if (cntCount === 0 && this.inMemoryCache.contacts.length > 0) {
+        const cleanContacts = this.inMemoryCache.contacts.map(({ id: _id, ...rest }) => rest);
+        await cntModel.insertMany(cleanContacts);
       }
-    } catch {}
+    } catch (err) {
+      console.warn("MongoDB sync warning:", err);
+    }
+  }
+
+  public async onMongoConnected(): Promise<void> {
+    await this.initStorage();
+    await this.syncToMongo();
+  }
+
+  public getCallsCached(limit = 10): any[] {
+    return this.inMemoryCache.calls.slice(0, limit);
+  }
+
+  public getConversationsCached(limit = 10): any[] {
+    return this.inMemoryCache.conversations.slice(0, limit);
   }
 
   public getMessagesCached(limit = 20): StoredMessage[] {

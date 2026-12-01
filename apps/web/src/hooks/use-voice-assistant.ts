@@ -301,6 +301,8 @@ export function useVoiceAssistant() {
 
           if (json.data.actionType === "call" && typeof window !== "undefined") {
             window.dispatchEvent(new CustomEvent("lyra:call", { detail: json.data.actionPayload }));
+          } else if (json.data.actionType === "browser" && typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("lyra:browser", { detail: json.data.actionPayload }));
           }
 
           setLastResponse(reply);

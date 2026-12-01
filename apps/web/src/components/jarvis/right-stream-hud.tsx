@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Network, MessageSquare, ChevronDown, Sparkles } from "lucide-react";
+import { Network, ChevronDown } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 
 interface Props {
@@ -12,33 +12,22 @@ interface Props {
 interface InboundChatMessage {
   id: string;
   sender: string;
-  platform: "মেসেঞ্জার" | "WhatsApp" | "FB";
+  platform: "মেসেঞ্জার" | "WhatsApp" | "FB" | "LinkedIn";
   time: string;
   isUnread?: boolean;
 }
-
-// Exact Chat list from TV Photo
-const INITIAL_CHATS: InboundChatMessage[] = [
-  { id: "1", sender: "Rai Zn", platform: "মেসেঞ্জার", time: "১০:৩২", isUnread: true },
-  { id: "2", sender: "Rai Zn", platform: "মেসেঞ্জার", time: "১০:২৫", isUnread: true },
-  { id: "3", sender: "Rai Zn", platform: "WhatsApp", time: "১০:২০", isUnread: true },
-  { id: "4", sender: "Ashraful ALAM", platform: "FB", time: "০৯:৫২", isUnread: true },
-  { id: "5", sender: "Ashraful ALAM", platform: "WhatsApp", time: "০৯:৪৫", isUnread: true },
-  { id: "6", sender: "Mony Khan", platform: "FB", time: "০৯:৪০", isUnread: true },
-  { id: "7", sender: "Mony Khan", platform: "WhatsApp", time: "০৯:২২", isUnread: true },
-  { id: "8", sender: "Md Yeasin Arafat", platform: "FB", time: "০৮:৫২", isUnread: true },
-  { id: "9", sender: "Md Yeasin Arafat", platform: "WhatsApp", time: "০৮:৩০", isUnread: true }
-];
 
 export default function RightStreamHud({
   dbStatus = "Connected",
   onSelectChat
 }: Props) {
-  const [chats, setChats] = useState(INITIAL_CHATS);
+  const [chats, setChats] = useState<InboundChatMessage[]>([]);
+  const [allChats, setAllChats] = useState<InboundChatMessage[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({
-    inboxCount: 26,
-    unreadCount: 72,
-    newChatsCount: 34,
+    inboxCount: 0,
+    unreadCount: 0,
+    newChatsCount: 0,
     claude: {
       status: "Active",
       latency: "১.১s",
@@ -55,11 +44,10 @@ export default function RightStreamHud({
       percentage: 81
     }
   });
-  const [activeModel, setActiveModel] = useState<"claude" | "gemini">("claude");
   const [extraLoaded, setExtraLoaded] = useState(false);
 
   useEffect(() => {
-    // 1. Fetch real synced messages
+    // 1. Fetch real synced messages from DB
     fetch("/api/media/messages")
       .then((res) => res.json())
       .then((resData) => {
@@ -70,23 +58,32 @@ export default function RightStreamHud({
             platform:
               m.platform === "whatsapp"
                 ? "WhatsApp"
+                : m.platform === "linkedin"
+                ? "LinkedIn"
                 : m.platform === "facebook" && m.platformName === "মেসেঞ্জার"
                 ? "মেসেঞ্জার"
                 : "FB",
             time: m.timeShort || "১০:০০",
             isUnread: !m.read
           }));
-          setChats(mapped);
+          setAllChats(mapped);
+          setChats(mapped.slice(0, 7));
+          setStats((prev) => ({
+            ...prev,
+            inboxCount: mapped.length,
+            unreadCount: mapped.filter((x) => x.isUnread).length
+          }));
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
 
     // 2. Fetch real server dashboard stats
     fetch("/api/media/stats")
       .then((res) => res.json())
       .then((resData) => {
         if (resData?.success && resData.data) {
-          setStats(resData.data);
+          setStats((prev) => ({ ...prev, ...resData.data }));
         }
       })
       .catch(() => {});
@@ -95,13 +92,11 @@ export default function RightStreamHud({
   const handleLoadMore = () => {
     cyberAudio.playNodeClick();
     if (!extraLoaded) {
-      setChats((prev) => [
-        ...prev,
-        { id: "10", sender: "Tanvir Ahmed", platform: "FB", time: "০৮:১৫", isUnread: true },
-        { id: "11", sender: "Nafisa Rahman", platform: "WhatsApp", time: "০৮:০০", isUnread: true },
-        { id: "12", sender: "David Sterling", platform: "মেসেঞ্জার", time: "০৭:৪৫", isUnread: true }
-      ]);
+      setChats(allChats);
       setExtraLoaded(true);
+    } else {
+      setChats(allChats.slice(0, 7));
+      setExtraLoaded(false);
     }
   };
 
@@ -147,9 +142,17 @@ export default function RightStreamHud({
           </div>
         </div>
 
-        {/* Real-time Inbound Message List matching TV Screen */}
+        {/* Real-time Inbound Message List from Database */}
         <div className="space-y-1.5 max-h-[190px] overflow-y-auto pr-1 font-mono text-[11px] scrollbar-thin scrollbar-thumb-emerald-800">
-          {chats.map((chat) => (
+          {isLoading ? (
+            <div className="text-[10px] text-emerald-400/70 py-6 text-center animate-pulse">
+              ডাটাবেস থেকে মেসেজ সিঙ্ক হচ্ছে...
+            </div>
+          ) : chats.length === 0 ? (
+            <div className="text-[10px] text-gray-500 py-6 text-center">
+              ডাটাবেসে কোনো মেসেজ পাওয়া যায়নি
+            </div>
+          ) : chats.map((chat) => (
             <button
               key={chat.id}
               type="button"
@@ -184,10 +187,11 @@ export default function RightStreamHud({
         <button
           type="button"
           onClick={handleLoadMore}
-          className="w-full mt-2.5 py-1.5 rounded-lg border border-emerald-500/25 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-900/40 text-[10px] font-mono font-semibold flex items-center justify-center gap-1 transition"
+          disabled={allChats.length <= 7}
+          className="w-full mt-2.5 py-1.5 rounded-lg border border-emerald-500/25 bg-emerald-950/30 text-emerald-300 hover:bg-emerald-900/40 text-[10px] font-mono font-semibold flex items-center justify-center gap-1 transition disabled:opacity-50"
         >
           <ChevronDown size={12} />
-          <span>{extraLoaded ? "সব মেসেজ সিঙ্ক হয়েছে" : "আরো ২০টি মেসেজ লোড করুন"}</span>
+          <span>{extraLoaded ? "সংক্ষিপ্ত তালিকা দেখুন" : `সব মেসেজ দেখুন (${allChats.length}টি)`}</span>
         </button>
       </div>
 

@@ -117,83 +117,22 @@ const ACCOUNTS = [
   }
 ];
 
-const SYNCED_MESSAGES = [
-  {
-    id: "fb-1",
-    platform: "Facebook Messenger",
-    sender: "তানভীর আহমেদ",
-    role: "Senior Tech Lead",
-    text: "ইয়াসিন ভাই, আমাদের নেক্সট এআই প্রজেক্টের ডিপ্লয়মেন্ট আর্কিটেকচার রেডি আছে? একটু চেক করে আপডেট দিবেন প্লিজ।",
-    time: "১০ মিনিট আগে",
-    color: "#1877F2",
-    icon: Facebook
-  },
-  {
-    id: "li-1",
-    platform: "LinkedIn InMail",
-    sender: "David Sterling",
-    role: "Senior Recruiter @ Silicon Valley AI",
-    text: "Hi Yeasin, I was thoroughly impressed by your Autonomous Agent architectures and Full-Stack AI portfolio. Are you open for a Lead AI Engineer role?",
-    time: "২৫ মিনিট আগে",
-    color: "#0A66C2",
-    icon: Linkedin
-  },
-  {
-    id: "fb-2",
-    platform: "Facebook Messenger",
-    sender: "নাফিসা রহমান",
-    role: "Client Project Manager",
-    text: "আসসালামু আলাইকুম ভাইয়া, আমাদের ওয়েব ক্লায়েন্ট ড্যাশবোর্ডের ডিজাইন রিভিউ কমপ্লিট হয়েছে। ফিডব্যাক পাঠিয়েছি।",
-    time: "৩৫ মিনিট আগে",
-    color: "#1877F2",
-    icon: Facebook
-  },
-  {
-    id: "li-2",
-    platform: "LinkedIn InMail",
-    sender: "Sarah Jenkins",
-    role: "Head of AI Products @ CloudSphere",
-    text: "Hello Yeasin! Loved your recent LinkedIn updates regarding Next.js 15 and AI Voice systems. We'd love to invite you to collaborate on our upcoming pipeline.",
-    time: "১ ঘণ্টা আগে",
-    color: "#0A66C2",
-    icon: Linkedin
-  },
-  {
-    id: "fb-3",
-    platform: "Facebook Messenger",
-    sender: "সাব্বির হোসেন",
-    role: "Freelance Collaborator",
-    text: "ভাইয়া, ফ্রিল্যান্স এআই প্রজেক্টের বাজেট আর ডেডলাইন কনফার্ম করা হয়েছে। কবে থেকে শুরু করবেন?",
-    time: "২ ঘণ্টা আগে",
-    color: "#1877F2",
-    icon: Facebook
-  },
-  {
-    id: "li-3",
-    platform: "LinkedIn Connect",
-    sender: "শাহরিয়ার কবির",
-    role: "Founder @ DevNation Bangladesh",
-    text: "ইয়াসিন ভাই, আপনার লিঙ্কডইন কানেকশন রিকোয়েস্ট একসেপ্ট করেছি। আগামী মাসের এআই মিটআপে একজন কি-নোট স্পিকার হিসেবে আপনাকে চাই।",
-    time: "৩ ঘণ্টা আগে",
-    color: "#0A66C2",
-    icon: Linkedin
-  }
-];
-
 export default function SocialAccountsModal({
   isOpen,
   onClose,
   onAskAccount
 }: Props) {
   const [activeTab, setActiveTab] = useState<"accounts" | "messages">("messages");
-  const [messages, setMessages] = useState<any[]>(SYNCED_MESSAGES);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
+      setLoadingMessages(true);
       fetch("/api/media/messages")
         .then((res) => res.json())
         .then((data) => {
-          if (data?.success && Array.isArray(data.data) && data.data.length > 0) {
+          if (data?.success && Array.isArray(data.data)) {
             const mapped = data.data.map((m: any) => ({
               id: m.id,
               platform: m.platformName || (m.platform === "whatsapp" ? "WhatsApp" : "Facebook Messenger"),
@@ -207,7 +146,8 @@ export default function SocialAccountsModal({
             setMessages(mapped);
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setLoadingMessages(false));
     }
   }, [isOpen]);
 
@@ -274,7 +214,7 @@ export default function SocialAccountsModal({
                     : "text-gray-400 hover:text-white"
                 }`}
               >
-                ইনবক্স বার্তা ({SYNCED_MESSAGES.length})
+                ইনবক্স বার্তা ({messages.length})
               </button>
               <button
                 onClick={() => {
@@ -307,7 +247,16 @@ export default function SocialAccountsModal({
           {/* Tab 1: Messages Feed (Dynamic Real Database Stream) */}
           {activeTab === "messages" && (
             <div className="mt-4 space-y-3 max-h-[380px] overflow-y-auto pr-1">
-              {messages.map((msg) => {
+              {loadingMessages ? (
+                <div className="py-10 text-center text-xs text-emerald-400 font-mono animate-pulse">
+                  ডাটাবেস থেকে মেসেজ লোড হচ্ছে...
+                </div>
+              ) : messages.length === 0 ? (
+                <div className="py-10 text-center text-xs text-gray-400">
+                  ডাটাবেসে কোনো মেসেজ পাওয়া যায়নি।
+                </div>
+              ) : (
+                messages.map((msg) => {
                 const Icon = msg.icon;
                 return (
                   <div
@@ -362,7 +311,8 @@ export default function SocialAccountsModal({
                     </div>
                   </div>
                 );
-              })}
+                })
+              )}
             </div>
           )}
 
