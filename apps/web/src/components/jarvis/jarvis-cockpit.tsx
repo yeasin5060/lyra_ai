@@ -138,9 +138,11 @@ export default function JarvisCockpit({
 
   const handleSelectNode = (prompt: string, nodeId: string) => {
     if (nodeId === "website") {
-      void fetchLiveNews();
-    } else if (nodeId === "social") {
+      setIsChromeBrowserOpen(true);
+    } else if (nodeId === "social" || nodeId === "inbox" || nodeId === "mail") {
       setIsSocialModalOpen(true);
+    } else if (nodeId === "people") {
+      setIsMobileModalOpen(true);
     } else if (nodeId === "today") {
       void fetchLiveNews();
     }

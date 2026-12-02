@@ -334,7 +334,7 @@ export class DatabaseStoreService {
     try {
       await fs.mkdir(path.dirname(this.localStorePath), { recursive: true });
       await fs.writeFile(this.localStorePath, JSON.stringify(this.inMemoryCache, null, 2), "utf-8");
-    } catch {}
+    } catch { }
   }
 
   private async syncToMongo(): Promise<void> {
@@ -400,7 +400,7 @@ export class DatabaseStoreService {
             createdAt: d.createdAt?.toISOString() || new Date().toISOString()
           }));
         }
-      } catch {}
+      } catch { }
     }
     return this.inMemoryCache.messages.slice(0, limit);
   }
@@ -417,7 +417,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (MessageModel as any).create(newMsg);
-      } catch {}
+      } catch { }
     }
     return newMsg;
   }
@@ -430,7 +430,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (MessageModel as any).findByIdAndUpdate(id, { read: true });
-      } catch {}
+      } catch { }
     }
     return true;
   }
@@ -452,7 +452,7 @@ export class DatabaseStoreService {
             createdAt: d.createdAt?.toISOString() || new Date().toISOString()
           }));
         }
-      } catch {}
+      } catch { }
     }
     return this.inMemoryCache.contacts;
   }
@@ -470,7 +470,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (ContactModel as any).create(newContact);
-      } catch {}
+      } catch { }
     }
     return newContact;
   }
@@ -482,7 +482,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (CallLogModel as any).create(call);
-      } catch {}
+      } catch { }
     }
   }
 
@@ -493,7 +493,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (ConversationModel as any).create(conv);
-      } catch {}
+      } catch { }
     }
   }
 }

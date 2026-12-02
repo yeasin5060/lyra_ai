@@ -151,14 +151,59 @@ export class WorldIntelligenceService {
     return { articles: chosenArticles, spokenSummary: spoken };
   }
 
+  private readonly CITY_COORDS: Record<string, { lat: number; lon: number; labelBn: string }> = {
+    dhaka: { lat: 23.8103, lon: 90.4125, labelBn: "ঢাকায়" },
+    rangpur: { lat: 25.7439, lon: 89.2752, labelBn: "রংপুরে" },
+    chittagong: { lat: 22.3569, lon: 91.7832, labelBn: "চট্টগ্রামে" },
+    chattogram: { lat: 22.3569, lon: 91.7832, labelBn: "চট্টগ্রামে" },
+    sylhet: { lat: 24.8949, lon: 91.8687, labelBn: "সিলেটে" },
+    rajshahi: { lat: 24.3745, lon: 88.6042, labelBn: "রাজশাহীতে" },
+    khulna: { lat: 22.8456, lon: 89.5403, labelBn: "খুলনায়" },
+    barishal: { lat: 22.701, lon: 90.3535, labelBn: "বরিশালে" },
+    mymensingh: { lat: 24.7471, lon: 90.4203, labelBn: "ময়মনসিংহে" }
+  };
+
+  private async resolveCityCoordinates(city: string): Promise<{ name: string; labelBn: string; lat: number; lon: number }> {
+    const cleanCity = city.trim() || "Dhaka";
+    const key = cleanCity.toLowerCase();
+    const preset = this.CITY_COORDS[key];
+    if (preset) {
+      return {
+        name: cleanCity.charAt(0).toUpperCase() + cleanCity.slice(1),
+        labelBn: preset.labelBn,
+        lat: preset.lat,
+        lon: preset.lon
+      };
+    }
+
+    try {
+      const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanCity)}&count=1&format=json`;
+      const res = await fetch(geoUrl, { signal: AbortSignal.timeout(3000) });
+      if (res.ok) {
+        const json = (await res.json()) as any;
+        const hit = json?.results?.[0];
+        if (hit && typeof hit.latitude === "number" && typeof hit.longitude === "number") {
+          return {
+            name: hit.name || cleanCity,
+            labelBn: `${hit.name || cleanCity}-এ`,
+            lat: hit.latitude,
+            lon: hit.longitude
+          };
+        }
+      }
+    } catch {}
+
+    return { name: "Dhaka", labelBn: "ঢাকায়", lat: 23.8103, lon: 90.4125 };
+  }
+
   /**
    * Fetches real-time weather from Open-Meteo API (Free, zero keys, 100% accurate).
    */
   public async getLiveWeather(city = "Dhaka", lang: "bn" | "en" = "bn"): Promise<WeatherReport> {
+    const resolved = await this.resolveCityCoordinates(city);
+
     try {
-      // Dhaka coordinates: lat 23.8103, lon 90.4125
-      const url =
-        "https://api.open-meteo.com/v1/forecast?latitude=23.8103&longitude=90.4125&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m";
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${resolved.lat}&longitude=${resolved.lon}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m`;
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
@@ -179,11 +224,11 @@ export class WorldIntelligenceService {
 
         const spoken =
           lang === "bn"
-            ? `স্যার, বর্তমানে ঢাকায় তাপমাত্রা প্রায় ${temp} ডিগ্রি সেলসিয়াস, আবহাওয়া ${descBn} এবং বাতাসের আর্দ্রতা ${humidity}%।`
-            : `Sir, the current temperature in Dhaka is around ${temp}°C with ${descEn} conditions and ${humidity}% humidity.`;
+            ? `স্যার, বর্তমানে ${resolved.labelBn} তাপমাত্রা প্রায় ${temp} ডিগ্রি সেলসিয়াস, আবহাওয়া ${descBn} এবং বাতাসের আর্দ্রতা ${humidity}%।`
+            : `Sir, the current temperature in ${resolved.name} is around ${temp}°C with ${descEn} conditions and ${humidity}% humidity.`;
 
         return {
-          city: "Dhaka",
+          city: resolved.name,
           temperatureC: temp,
           condition: descEn,
           conditionBangla: descBn,
@@ -199,8 +244,8 @@ export class WorldIntelligenceService {
 
     // Default seasonal weather
     return {
-      city: "Dhaka",
-      temperatureC: 28,
+      city: resolved.name,
+      temperatureC: 24,
       condition: "Clear Sky",
       conditionBangla: "পরিষ্কার ও মনোরম",
       humidity: 58,
@@ -208,8 +253,8 @@ export class WorldIntelligenceService {
       precipitationMm: 0,
       spokenSummary:
         lang === "bn"
-          ? "স্যার, আজকের আবহাওয়া বেশ পরিষ্কার ও মনোরম, তাপমাত্রা প্রায় ২৮ ডিগ্রি সেলসিয়াস।"
-          : "Sir, today's weather in Dhaka is clear and pleasant at 28°C."
+          ? `স্যার, ${resolved.labelBn} আজকের আবহাওয়া বেশ পরিষ্কার ও মনোরম, তাপমাত্রা প্রায় ২৪ ডিগ্রি সেলসিয়াস।`
+          : `Sir, today's weather in ${resolved.name} is clear and pleasant at 24°C.`
     };
   }
 

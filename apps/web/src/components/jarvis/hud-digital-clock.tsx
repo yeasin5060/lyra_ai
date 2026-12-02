@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CloudSun } from "lucide-react";
 
 interface Props {
   assistantName?: string;
@@ -13,12 +12,17 @@ export default function HudDigitalClock({
   isSleeping = false
 }: Props) {
   const [timeStr, setTimeStr] = useState({
-    hours: "22",
-    minutes: "41",
-    seconds: "58"
+    hours: "--",
+    minutes: "--",
+    seconds: "--"
   });
-  const [greeting, setGreeting] = useState("Good evening,");
-  const [dateStr, setDateStr] = useState("Sunday, 23 November 2026");
+  const [greeting, setGreeting] = useState("Welcome,");
+  const [dateStr, setDateStr] = useState("Loading live date...");
+  const [weatherInfo, setWeatherInfo] = useState({
+    city: "Rangpur",
+    tempC: 21,
+    icon: "⛅"
+  });
 
   useEffect(() => {
     const updateTime = () => {
@@ -48,9 +52,30 @@ export default function HudDigitalClock({
       setDateStr(now.toLocaleDateString("en-US", options));
     };
 
+    const fetchWeather = () => {
+      fetch("/api/world/weather?city=Rangpur&lang=en")
+        .then((res) => res.json())
+        .then((json) => {
+          if (json?.success && json.data) {
+            setWeatherInfo({
+              city: json.data.city || "Rangpur",
+              tempC: typeof json.data.temperatureC === "number" ? json.data.temperatureC : 21,
+              icon: json.data.icon || "⛅"
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
     updateTime();
+    fetchWeather();
     const timer = setInterval(updateTime, 1000);
-    return () => clearInterval(timer);
+    const weatherTimer = setInterval(fetchWeather, 15 * 60 * 1000);
+
+    return () => {
+      clearInterval(timer);
+      clearInterval(weatherTimer);
+    };
   }, []);
 
   return (
@@ -58,7 +83,7 @@ export default function HudDigitalClock({
       suppressHydrationWarning
       className="flex flex-col items-center justify-center text-center select-none pt-1"
     >
-      {/* 1. Large Digital Clock: 22:41:58 (Exact TV Photo Match) */}
+      {/* 1. Large Digital Clock */}
       <div
         suppressHydrationWarning
         className="flex items-baseline justify-center font-mono font-black tracking-tight text-white drop-shadow-[0_0_40px_rgba(34,197,94,0.35)]"
@@ -71,20 +96,26 @@ export default function HudDigitalClock({
         </span>
       </div>
 
-      {/* 2. Subtitle: Good evening, Sir. LYRA at your service. (Sir highlighted in green) */}
+      {/* 2. Subtitle */}
       <div suppressHydrationWarning className="mt-1 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium text-gray-200">
         <span suppressHydrationWarning>{greeting}</span>
         <span className="text-emerald-400 font-bold">Sir.</span>
-        <span>{assistantName} at your service.</span>
+        <span>
+          {isSleeping
+            ? `${assistantName} resting (say 'Hey ${assistantName}').`
+            : `${assistantName} at your service.`}
+        </span>
       </div>
 
-      {/* 3. Sub-subtitle: Sunday, 23 November 2026 • Rangpur 21°C ⛅ */}
+      {/* 3. Live Date & Real-Time Weather */}
       <div suppressHydrationWarning className="mt-0.5 flex items-center justify-center gap-1.5 text-[11px] text-gray-400 font-mono">
         <span suppressHydrationWarning>{dateStr}</span>
         <span>•</span>
         <div className="flex items-center gap-1 text-gray-300">
-          <span>Rangpur 21°C</span>
-          <span className="text-amber-300 text-xs">⛅</span>
+          <span>
+            {weatherInfo.city} {weatherInfo.tempC}°C
+          </span>
+          <span className="text-amber-300 text-xs">{weatherInfo.icon}</span>
         </div>
       </div>
     </div>

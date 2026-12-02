@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Facebook,
   Instagram,
@@ -163,6 +163,42 @@ const platformsData = [
 ];
 
 export default function MediaCommandCenter({ onAskPlatform }: Props) {
+  const [platformCounts, setPlatformCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    fetch("/api/media/messages")
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          const counts: Record<string, number> = {};
+          json.data.forEach((m: any) => {
+            const key = String(m.platform || "").toLowerCase();
+            counts[key] = (counts[key] || 0) + 1;
+          });
+          setPlatformCounts(counts);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const dynamicPlatforms = platformsData.map((p) => {
+    const dbCount = platformCounts[p.id] || 0;
+    if (dbCount > 0) {
+      return {
+        ...p,
+        badge: `${dbCount} Synced`,
+        badgeColor: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+        username: p.username === "Not Connected" ? "Database Synced" : p.username,
+        stats: [
+          { label: "Status", value: "Live Sync" },
+          { label: "Messages", value: String(dbCount) },
+          { label: "Sync", value: "Active" }
+        ]
+      };
+    }
+    return p;
+  });
+
   return (
     <section className="relative overflow-hidden rounded-3xl border border-violet-500/20 bg-gradient-to-b from-[#110e24] via-[#0d0a1c] to-[#070611] p-6 lg:p-8 shadow-2xl backdrop-blur-2xl">
       {/* Aggressive Cyber glow effects */}
@@ -235,9 +271,9 @@ export default function MediaCommandCenter({ onAskPlatform }: Props) {
         </div>
       </div>
 
-      {/* 8 Connected Media Cards Grid - Clean State */}
+      {/* 8 Connected Media Cards Grid - Real DB Synced State */}
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {platformsData.map((p) => {
+        {dynamicPlatforms.map((p) => {
           const Icon = p.icon;
           return (
             <div
