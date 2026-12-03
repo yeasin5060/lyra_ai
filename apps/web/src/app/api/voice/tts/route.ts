@@ -3,14 +3,16 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { synthesizeGeminiStudioVoice } from "@/lib/ai/server-ai-config";
 
 // In-memory cache for instantaneous repeated playback (< 30ms)
-const webTtsCache = new Map<string, Buffer>();
+const webTtsCache = new Map<string, { buffer: Buffer; mimeType: "audio/wav" | "audio/mpeg" }>();
 
 async function synthesizeNeuralVoice(text: string, voice: string): Promise<Buffer | null> {
   const cacheKey = `${voice}:${text.trim()}`;
-  if (webTtsCache.has(cacheKey)) {
-    return webTtsCache.get(cacheKey)!;
+  const cached = webTtsCache.get(cacheKey);
+  if (cached) {
+    return cached.buffer;
   }
 
   const tempId = `web_tts_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -38,8 +40,8 @@ async function synthesizeNeuralVoice(text: string, voice: string): Promise<Buffe
     await fs.writeFile(tempInput, text, "utf-8");
 
     const success = await new Promise<boolean>((resolve) => {
-      const child = spawn("python", [scriptPath, tempInput, tempOutput, voice], {
-        timeout: 9000,
+      const child = spawn("python", [scriptPath, tempInput, tempOutput, voice, "+4%", "+3Hz"], {
+        timeout: 15000,
         env: { ...process.env, PYTHONIOENCODING: "utf-8" }
       });
 
@@ -54,7 +56,7 @@ async function synthesizeNeuralVoice(text: string, voice: string): Promise<Buffe
           const firstKey = webTtsCache.keys().next().value;
           if (firstKey) webTtsCache.delete(firstKey);
         }
-        webTtsCache.set(cacheKey, buffer);
+        webTtsCache.set(cacheKey, { buffer, mimeType: "audio/mpeg" });
         return buffer;
       }
     }
@@ -97,16 +99,31 @@ export async function GET(request: NextRequest) {
     .slice(0, 1500);
 
   const isBengali = /[\u0980-\u09FF]/.test(cleanText) || lang === "bn";
+  const targetLangCode: "bn" | "en" = isBengali ? "bn" : "en";
   const targetVoice = isBengali ? "bn-BD-NabanitaNeural" : "en-US-AriaNeural";
 
-  // 1. Try Express backend TTS stream if active
+  // 0. Instant cache lookup across Gemini/Edge tiers
+  const studioCacheKey = `studio:${targetLangCode}:${cleanText}`;
+  const cachedStudio = webTtsCache.get(studioCacheKey);
+  if (cachedStudio) {
+    return new NextResponse(new Uint8Array(cachedStudio.buffer), {
+      status: 200,
+      headers: {
+        "Content-Type": cachedStudio.mimeType,
+        "Content-Length": cachedStudio.buffer.length.toString(),
+        "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"
+      }
+    });
+  }
+
+  // 1. Try Express backend TTS stream if active (long enough timeout for neural voice generation)
   const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
+    const timeout = setTimeout(() => controller.abort(), 7500);
 
     const serverRes = await fetch(
-      `${backendUrl}/api/voice/tts?text=${encodeURIComponent(cleanText)}&lang=${isBengali ? "bn" : "en"}`,
+      `${backendUrl}/api/voice/tts?text=${encodeURIComponent(cleanText)}&lang=${targetLangCode}`,
       { signal: controller.signal }
     );
     clearTimeout(timeout);
@@ -114,10 +131,12 @@ export async function GET(request: NextRequest) {
     if (serverRes.ok) {
       const arrayBuffer = await serverRes.arrayBuffer();
       if (arrayBuffer.byteLength > 0) {
+        const mimeType =
+          serverRes.headers.get("content-type")?.includes("wav") ? "audio/wav" : "audio/mpeg";
         return new NextResponse(new Uint8Array(arrayBuffer), {
           status: 200,
           headers: {
-            "Content-Type": "audio/mpeg",
+            "Content-Type": mimeType,
             "Content-Length": arrayBuffer.byteLength.toString(),
             "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"
           }
@@ -125,10 +144,32 @@ export async function GET(request: NextRequest) {
       }
     }
   } catch {
-    // Backend offline or timed out; continue to Next.js local neural synthesizer
+    // Backend offline or timed out; continue to Next.js Studio Neural synthesizer
   }
 
-  // 2. Synthesize with Neural Voice engine
+  // 2. Synthesize directly with Studio-Grade Gemini 2.5 Flash Preview TTS (Aoede)
+  try {
+    const studioAudio = await synthesizeGeminiStudioVoice(cleanText, targetLangCode);
+    if (studioAudio && studioAudio.buffer.length > 0) {
+      if (webTtsCache.size > 200) {
+        const firstKey = webTtsCache.keys().next().value;
+        if (firstKey) webTtsCache.delete(firstKey);
+      }
+      webTtsCache.set(studioCacheKey, studioAudio);
+      return new NextResponse(new Uint8Array(studioAudio.buffer), {
+        status: 200,
+        headers: {
+          "Content-Type": studioAudio.mimeType,
+          "Content-Length": studioAudio.buffer.length.toString(),
+          "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      });
+    }
+  } catch (err) {
+    console.warn("Gemini Studio TTS warning:", err);
+  }
+
+  // 3. Fallback: Edge Neural Voice engine (bn-BD-NabanitaNeural)
   try {
     const neuralAudio = await synthesizeNeuralVoice(cleanText, targetVoice);
     if (neuralAudio && neuralAudio.length > 0) {

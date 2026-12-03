@@ -22,6 +22,7 @@ import LyraSecureLinkCall from "./lyra-secure-link-call";
 import MobilePhoneModal from "./mobile-phone-modal";
 import ChromeBrowserModal from "./chrome-browser-modal";
 import { cyberAudio } from "./cyber-audio-engine";
+import { isWakePattern, isSleepPattern } from "@/hooks/use-voice-assistant";
 
 interface Props {
   state?: "idle" | "listening" | "processing" | "speaking" | "sleeping";
@@ -137,6 +138,10 @@ export default function JarvisCockpit({
   };
 
   const handleSelectNode = (prompt: string, nodeId: string) => {
+    if (isSleeping && !isWakePattern(prompt)) {
+      onSubmitQuery?.(prompt);
+      return;
+    }
     if (nodeId === "website") {
       setIsChromeBrowserOpen(true);
     } else if (nodeId === "social" || nodeId === "inbox" || nodeId === "mail") {
@@ -164,6 +169,10 @@ export default function JarvisCockpit({
   };
 
   const handleUserQuery = (prompt: string) => {
+    if ((isSleeping && !isWakePattern(prompt)) || isSleepPattern(prompt)) {
+      onSubmitQuery?.(prompt);
+      return;
+    }
     const clean = prompt.toLowerCase();
     if (
       clean.includes("camera") ||

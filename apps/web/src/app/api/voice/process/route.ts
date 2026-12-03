@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeEvaluateMath } from "@/lib/security/safe-eval";
+import { generateLiveAIReply } from "@/lib/ai/server-ai-config";
 
 export async function POST(req: NextRequest) {
   try {
@@ -58,6 +59,9 @@ export async function POST(req: NextRequest) {
 
     // 1. Sleep / Rest Command
     if (
+      clean.includes("bisram") ||
+      clean.includes("bishram") ||
+      clean.includes("বিশ্রাম") ||
       clean.includes("rest neo") ||
       clean.includes("rest nao") ||
       clean.includes("rest now") ||
@@ -72,16 +76,23 @@ export async function POST(req: NextRequest) {
       clean.includes("ghuma") ||
       clean.includes("sleep mode") ||
       clean.includes("slip mode") ||
+      clean.includes("go to sleep") ||
       clean.includes("lyra sleep") ||
       clean.includes("স্লিপ মোড") ||
       clean.includes("অফ হও") ||
+      clean.includes("অফ হয়ে যাও") ||
+      clean.includes("অফ হয়ে যাও") ||
       clean.includes("বন্ধ হও") ||
-      clean.includes("off hou")
+      clean.includes("off hou") ||
+      clean.includes("bondho hou") ||
+      clean.includes("bandho hou") ||
+      clean.includes("turn off") ||
+      clean.includes("go offline")
     ) {
       isSleepCommand = true;
       reply = isBengali
-        ? "জি ইয়াসিন স্যার, আমি এখন রেস্ট নিচ্ছি। আপনার প্রয়োজন হলে শুধু 'Hey LYRA' বলবেন, আমি সাথে সাথে সজাগ হয়ে যাব।"
-        : "Understood Sir, entering rest mode now. Whenever you need me again, just say 'Hey LYRA' and I will wake right up!";
+        ? "জি ইয়াসিন স্যার, আমি এখন বিশ্রাম (অফ) মোডে যাচ্ছি। আমাকে আবার সক্রিয় করতে শুধু 'Hey LYRA' বলবেন।"
+        : "Understood Yeasin Sir, entering standby rest mode now. Just say 'Hey LYRA' whenever you want to activate me again!";
     }
     // 2. Pure Wake Up Greeting
     else if (isPureWakePhrase) {
@@ -286,45 +297,54 @@ export async function POST(req: NextRequest) {
         ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত মোবাইল দিয়ে ${targetName} (${targetPhone}) নাম্বারে কল দেওয়া হচ্ছে...`
         : `Yes Yeasin Sir, dialing ${targetName} (${targetPhone}) on your connected mobile phone...`;
     }
-    // 8. Live Web & Wikipedia Search for any topic
+    // 8. Live AI Reasoning via Gemini / Claude -> Wikipedia fallback
     else {
-      const topic = clean
-        .replace(/সম্পর্কে বলো|বলো তো|কী|কে|কোথায়|কবে|how to|what is|who is|explain|tell me about/gi, "")
-        .trim();
-
-      let wikiExtract = "";
-      if (topic.length >= 2) {
-        try {
-          const wikiUrl = `https://${isBengali ? "bn" : "en"}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`;
-          const wRes = await fetch(wikiUrl, {
-            headers: { "User-Agent": "Mozilla/5.0 LYRA-Agent/1.0" },
-            signal: AbortSignal.timeout(3500)
-          });
-          if (wRes.ok) {
-            const wData = await wRes.json();
-            if (wData.extract) {
-              wikiExtract = wData.extract;
-            }
-          }
-        } catch { }
-      }
-
-      if (wikiExtract) {
-        reply = isBengali
-          ? `জি ইয়াসিন স্যার! "${topic}" সম্পর্কে রিয়েলটাইম তথ্যানুসারে:\n\n${wikiExtract}`
-          : `Yes Yeasin Sir! Regarding "${topic}":\n\n${wikiExtract}`;
-      } else if (clean.includes("কেমন আছ") || clean.includes("কেমন আছেন")) {
-        reply = isBengali
-          ? "আমি খুব ভালো আছি ইয়াসিন স্যার! গুগল জেমিনাই এবং অ্যানথ্রপিক ক্লাউড আর্কিটেকচার পুরোপুরি সচল। আপনার দিনটি কেমন কাটছে?"
-          : "I am doing fantastic, Sir! Gemini and Claude intelligence streams are online.";
-      } else if (clean.includes("তুমি কে") || clean.includes("তোমার নাম")) {
-        reply = isBengali
-          ? "আমি লায়রা (LYRA), আপনার ব্যক্তিগত ফিমেল এআই সহকারী। আমি গুগল জেমিনাই, ক্লাউড ৩.৫ ও চ্যাটজিপিটি মডেলের মাধ্যমে আপনার সোশ্যাল মিডিয়া, লাইভ নিউজ, কোডিং ও সমস্ত ডিজিটাল কাজ সম্পাদনে সর্বদা নিয়োজিত।"
-          : "I am LYRA, your personal female AI companion powered by Google Gemini and Anthropic Claude.";
+      const liveAi = await generateLiveAIReply(effectiveText, body?.history || []);
+      if (liveAi?.reply) {
+        reply = liveAi.reply;
+        actionPayload = {
+          modelUsed: liveAi.modelUsed,
+          provider: liveAi.provider
+        };
       } else {
-        reply = isBengali
-          ? `জি ইয়াসিন স্যার! আমি আপনার প্রশ্নটি গভীরভাবে বিশ্লেষণ করেছি। আমার সিস্টেমে লাইভ ওয়েব সার্চ, পাইথন কোড রানার এবং মাল্টি-টার্ন এআই ইন্টেলিজেন্স সক্রিয় রয়েছে। আপনি কোডিং, বিজ্ঞান, গণিত বা যেকোনো বিষয় নিয়ে প্রশ্ন করলে আমি তাৎক্ষণিক সঠিক সমাধান দিতে প্রস্তুত আছি!`
-          : `Yes Yeasin Sir! I am equipped with live web search, Python execution, and deep reasoning across all subjects. Standing by for your instructions!`;
+        const topic = clean
+          .replace(/সম্পর্কে বলো|বলো তো|কী|কে|কোথায়|কবে|how to|what is|who is|explain|tell me about/gi, "")
+          .trim();
+
+        let wikiExtract = "";
+        if (topic.length >= 2) {
+          try {
+            const wikiUrl = `https://${isBengali ? "bn" : "en"}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`;
+            const wRes = await fetch(wikiUrl, {
+              headers: { "User-Agent": "Mozilla/5.0 LYRA-Agent/1.0" },
+              signal: AbortSignal.timeout(3500)
+            });
+            if (wRes.ok) {
+              const wData = await wRes.json();
+              if (wData.extract) {
+                wikiExtract = wData.extract;
+              }
+            }
+          } catch { }
+        }
+
+        if (wikiExtract) {
+          reply = isBengali
+            ? `জি ইয়াসিন স্যার! "${topic}" সম্পর্কে রিয়েলটাইম তথ্যানুসারে:\n\n${wikiExtract}`
+            : `Yes Yeasin Sir! Regarding "${topic}":\n\n${wikiExtract}`;
+        } else if (clean.includes("কেমন আছ") || clean.includes("কেমন আছেন")) {
+          reply = isBengali
+            ? "আমি খুব ভালো আছি ইয়াসিন স্যার! গুগল জেমিনাই এবং অ্যানথ্রপিক ক্লাউড আর্কিটেকচার পুরোপুরি সচল। আপনার দিনটি কেমন কাটছে?"
+            : "I am doing fantastic, Sir! Gemini and Claude intelligence streams are online.";
+        } else if (clean.includes("তুমি কে") || clean.includes("তোমার নাম")) {
+          reply = isBengali
+            ? "আমি লায়রা (LYRA), আপনার ব্যক্তিগত ফিমেল এআই সহকারী। আমি গুগল জেমিনাই, ক্লাউড ও চ্যাটজিপিটি মডেলের মাধ্যমে আপনার সোশ্যাল মিডিয়া, লাইভ নিউজ, কোডিং ও সমস্ত ডিজিটাল কাজ সম্পাদনে সর্বদা নিয়োজিত।"
+            : "I am LYRA, your personal female AI companion powered by Google Gemini and Anthropic Claude.";
+        } else {
+          reply = isBengali
+            ? `জি ইয়াসিন স্যার! আমি আপনার প্রশ্নটি গভীরভাবে বিশ্লেষণ করেছি। আমার সিস্টেমে লাইভ ওয়েব সার্চ, পাইথন কোড রানার এবং মাল্টি-টার্ন এআই ইন্টেলিজেন্স সক্রিয় রয়েছে।`
+            : `Yes Yeasin Sir! I am equipped with live web search, Python execution, and deep reasoning across all subjects. Standing by for your instructions!`;
+        }
       }
     }
 

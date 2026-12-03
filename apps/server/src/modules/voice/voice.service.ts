@@ -9,6 +9,7 @@ import { llmService } from "../ai/llm.service.js";
 import { codeRunnerService } from "../executor/code-runner.service.js";
 import { deviceService } from "../device/device.service.js";
 import { chromeReaderService } from "../browser/chrome-reader.service.js";
+import { env } from "../../config/env.js";
 import { dbStoreService } from "../database/db-store.service.js";
 
 export interface LanguageDetectionResult {
@@ -47,17 +48,110 @@ export interface VoiceProcessResult {
   timestamp: string;
 }
 
-const serverTtsCache = new Map<string, Buffer>();
+const serverTtsCache = new Map<string, { buffer: Buffer; mimeType: "audio/wav" | "audio/mpeg" }>();
+
+function pcmToWavBuffer(
+  pcmBuf: Buffer,
+  sampleRate = 24000,
+  channels = 1,
+  bitsPerSample = 16
+): Buffer {
+  const header = Buffer.alloc(44);
+  const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+  const blockAlign = (channels * bitsPerSample) / 8;
+
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcmBuf.length, 4);
+  header.write("WAVE", 8);
+  header.write("fmt ", 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcmBuf.length, 40);
+
+  return Buffer.concat([header, pcmBuf]);
+}
 
 export class VoiceService {
   /**
-   * Generates ultra-realistic human-like Neural Voice audio (Microsoft Neural via edge-tts).
-   * Default female Bengali voice is bn-BD-NabanitaNeural (soft, expressive, sweet, natural).
+   * Studio-grade expressive Bengali & English neural voice via Gemini 2.5 Flash Preview TTS (Aoede).
+   */
+  private async synthesizeGeminiTts(text: string, lang: "bn" | "en" = "bn"): Promise<Buffer | null> {
+    const apiKey = env.GEMINI_API_KEY?.trim();
+    if (!apiKey) return null;
+
+    const cacheKey = `gemini-aoede:${lang}:${text.trim()}`;
+    const cached = serverTtsCache.get(cacheKey);
+    if (cached) return cached.buffer;
+
+    const cleanSnippet = text.slice(0, 1200);
+    const stylePrompt =
+      lang === "bn"
+        ? `Read aloud ONLY the exact text below naturally, warmly, and sweetly in a clear Bangladeshi Bengali female voice without adding any extra words:\n${cleanSnippet}`
+        : `Read aloud ONLY the exact text below naturally, warmly, and clearly in a gentle female English voice without adding any extra words:\n${cleanSnippet}`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: stylePrompt }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: "Aoede" }
+                }
+              }
+            }
+          }),
+          signal: AbortSignal.timeout(12000)
+        }
+      );
+
+      if (!res.ok) return null;
+      const data = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }> };
+        }>;
+      };
+
+      const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+      if (!inline?.data) return null;
+
+      const pcm = Buffer.from(inline.data, "base64");
+      if (pcm.length === 0) return null;
+
+      const rateMatch = inline.mimeType?.match(/rate=(\d+)/);
+      const sampleRate = rateMatch && rateMatch[1] ? Number(rateMatch[1]) : 24000;
+      const wavBuffer = pcmToWavBuffer(pcm, sampleRate, 1, 16);
+
+      if (serverTtsCache.size > 200) {
+        const firstKey = serverTtsCache.keys().next().value;
+        if (firstKey) serverTtsCache.delete(firstKey);
+      }
+      serverTtsCache.set(cacheKey, { buffer: wavBuffer, mimeType: "audio/wav" });
+      return wavBuffer;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Fallback Neural Voice audio via Microsoft Edge TTS (bn-BD-NabanitaNeural).
    */
   private async synthesizeNeuralTts(text: string, voice = "bn-BD-NabanitaNeural"): Promise<Buffer | null> {
     const cacheKey = `${voice}:${text.trim()}`;
-    if (serverTtsCache.has(cacheKey)) {
-      return serverTtsCache.get(cacheKey)!;
+    const cached = serverTtsCache.get(cacheKey);
+    if (cached) {
+      return cached.buffer;
     }
 
     const tempId = `lyra_tts_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -85,8 +179,8 @@ export class VoiceService {
       await fs.writeFile(tempInput, text, "utf-8");
 
       const success = await new Promise<boolean>((resolve) => {
-        const child = spawn("python", [scriptPath, tempInput, tempOutput, voice], {
-          timeout: 9000,
+        const child = spawn("python", [scriptPath, tempInput, tempOutput, voice, "+4%", "+3Hz"], {
+          timeout: 15000,
           env: { ...process.env, PYTHONIOENCODING: "utf-8" }
         });
 
@@ -101,7 +195,7 @@ export class VoiceService {
             const firstKey = serverTtsCache.keys().next().value;
             if (firstKey) serverTtsCache.delete(firstKey);
           }
-          serverTtsCache.set(cacheKey, buffer);
+          serverTtsCache.set(cacheKey, { buffer, mimeType: "audio/mpeg" });
           return buffer;
         }
       }
@@ -119,32 +213,45 @@ export class VoiceService {
   }
 
   /**
-   * Fetches high-fidelity natural spoken audio MP3 stream.
-   * Prioritizes Edge Neural TTS (bn-BD-NabanitaNeural) with Google TTS fallback.
+   * Fetches high-fidelity natural spoken audio stream.
+   * Tier 1: Gemini Studio Neural TTS (Aoede) -> Tier 2: Edge Neural (bn-BD-NabanitaNeural) -> Tier 3: Google TTS.
    */
-  public async fetchTtsAudioStream(text: string, lang: "bn" | "en" = "bn"): Promise<Buffer> {
+  public async fetchTtsAudioStream(
+    text: string,
+    lang: "bn" | "en" = "bn"
+  ): Promise<{ buffer: Buffer; mimeType: "audio/wav" | "audio/mpeg" }> {
     const cleanText = text
       .replace(/[*#_`~]/g, "")
       .replace(/\s+/g, " ")
       .trim();
 
     if (!cleanText) {
-      return Buffer.from([]);
+      return { buffer: Buffer.from([]), mimeType: "audio/mpeg" };
+    }
+
+    // 1. Try Studio-Grade Gemini TTS (Aoede) first
+    try {
+      const geminiWav = await this.synthesizeGeminiTts(cleanText, lang);
+      if (geminiWav && geminiWav.length > 0) {
+        return { buffer: geminiWav, mimeType: "audio/wav" };
+      }
+    } catch (err) {
+      console.warn("Gemini TTS error, checking Edge TTS fallback:", err);
     }
 
     const targetVoice = lang === "bn" ? "bn-BD-NabanitaNeural" : "en-US-AriaNeural";
 
-    // 1. Try Ultra-Realistic Neural Speech first
+    // 2. Try Edge Neural Speech fallback
     try {
       const neuralBuffer = await this.synthesizeNeuralTts(cleanText, targetVoice);
       if (neuralBuffer && neuralBuffer.length > 0) {
-        return neuralBuffer;
+        return { buffer: neuralBuffer, mimeType: "audio/mpeg" };
       }
     } catch (err) {
       console.warn("Neural TTS error, using fallback:", err);
     }
 
-    // 2. Fallback to Google TTS chunking
+    // 3. Fallback to Google TTS chunking
     const chunks: string[] = [];
     const sentences = cleanText.split(/([।?!.\n]+)/);
 
@@ -189,7 +296,7 @@ export class VoiceService {
       }
     }
 
-    return Buffer.concat(audioBuffers);
+    return { buffer: Buffer.concat(audioBuffers), mimeType: "audio/mpeg" };
   }
 
   /**
@@ -313,6 +420,9 @@ export class VoiceService {
 
     // 1. Sleep / Rest Mode Command
     if (
+      clean.includes("bisram") ||
+      clean.includes("bishram") ||
+      clean.includes("বিশ্রাম") ||
       clean.includes("rest neo") ||
       clean.includes("rest nao") ||
       clean.includes("rest now") ||
@@ -333,14 +443,20 @@ export class VoiceService {
       clean.includes("lyra slip") ||
       clean.includes("স্লিপ মোড") ||
       clean.includes("অফ হও") ||
+      clean.includes("অফ হয়ে যাও") ||
+      clean.includes("অফ হয়ে যাও") ||
       clean.includes("বন্ধ হও") ||
-      clean.includes("off hou")
+      clean.includes("off hou") ||
+      clean.includes("bondho hou") ||
+      clean.includes("bandho hou") ||
+      clean.includes("turn off") ||
+      clean.includes("go offline")
     ) {
       isSleepCommand = true;
       reply =
         lang === "bn"
-          ? "জি ইয়াসিন স্যার, আমি এখন রেস্ট নিচ্ছি। আপনার প্রয়োজন হলে শুধু 'Hey LYRA' বলবেন, আমি সাথে সাথে সজাগ হয়ে যাব।"
-          : "Understood Sir, entering rest mode now. Whenever you need me again, just say 'Hey LYRA' and I will wake right up!";
+          ? "জি ইয়াসিন স্যার, আমি এখন বিশ্রাম (অফ) মোডে যাচ্ছি। আমাকে আবার সক্রিয় করতে শুধু 'Hey LYRA' বলবেন।"
+          : "Understood Yeasin Sir, entering standby rest mode now. Just say 'Hey LYRA' whenever you want to activate me again!";
     }
     // 2. Pure Wake Up Greeting
     else if (isPureWakePhrase) {

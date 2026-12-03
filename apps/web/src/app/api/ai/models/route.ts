@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 // In-memory active model for the frontend session
-let activeAIModel = "gemini-2.0-flash";
+let activeAIModel = "gemini-3.5-flash-lite";
 
 export async function GET() {
   return NextResponse.json({
@@ -10,24 +10,24 @@ export async function GET() {
       activeModel: activeAIModel,
       models: [
         {
-          id: "gemini-2.0-flash",
-          name: "Google Gemini 2.0 Flash",
+          id: "gemini-3.5-flash-lite",
+          name: "Google Gemini 3.5 Flash Lite",
           provider: "google",
-          description: "Superfast multimodal Bengali reasoning & instant voice turnaround",
+          description: "Superfast multimodal Bengali reasoning & Gemini Studio Voice",
           latency: "0.4s",
           badge: "RECOMMENDED"
         },
         {
-          id: "claude-3-5-sonnet",
-          name: "Anthropic Claude 3.5 Sonnet",
+          id: "claude-sonnet-4-6",
+          name: "Anthropic Claude Sonnet 4.6",
           provider: "anthropic",
           description: "Nuanced cognitive intelligence and sophisticated conversation",
           latency: "1.1s",
           badge: "DEEP THINKING"
         },
         {
-          id: "gemini-1.5-pro",
-          name: "Google Gemini 1.5 Pro",
+          id: "gemini-3.1-pro-preview",
+          name: "Google Gemini 3.1 Pro",
           provider: "google",
           description: "Long-context reasoning and extensive world knowledge",
           latency: "1.4s",

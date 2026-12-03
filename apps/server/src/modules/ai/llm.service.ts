@@ -57,10 +57,21 @@ CRITICAL PERSONA & CAPABILITY RULES:
 export class LLMService {
   private googleClient: GoogleGenAI | null = null;
   private anthropicClient: Anthropic | null = null;
-  private activeModel = "gemini-2.0-flash";
+  private activeModel = "gemini-3.5-flash-lite";
 
   constructor() {
     this.initClients();
+  }
+
+  private normalizeGeminiModelId(modelId?: string): string {
+    const legacy = (modelId || "").trim();
+    if (!legacy || legacy === "gemini-2.0-flash" || legacy === "gemini-1.5-flash" || legacy === "gemini-2.5-flash") {
+      return "gemini-3.5-flash-lite";
+    }
+    if (legacy === "gemini-1.5-pro") {
+      return "gemini-3.1-pro-preview";
+    }
+    return legacy;
   }
 
   private initClients(): void {
@@ -81,7 +92,7 @@ export class LLMService {
     }
 
     if (env.DEFAULT_AI_MODEL) {
-      this.activeModel = env.DEFAULT_AI_MODEL;
+      this.activeModel = this.normalizeGeminiModelId(env.DEFAULT_AI_MODEL);
     }
   }
 
@@ -91,9 +102,16 @@ export class LLMService {
 
   public setActiveModel(modelId: string): { success: boolean; activeModel: string } {
     const validModels = [
+      "gemini-3.5-flash-lite",
+      "gemini-3-flash-preview",
+      "gemini-3.1-pro-preview",
+      "gemini-2.5-pro",
       "gemini-2.0-flash",
       "gemini-1.5-pro",
       "gemini-1.5-flash",
+      "claude-sonnet-4-6",
+      "claude-opus-4-6",
+      "claude-haiku-4-5-20251001",
       "claude-3-5-sonnet",
       "claude-3-7-sonnet",
       "claude-3-haiku",
@@ -102,7 +120,7 @@ export class LLMService {
     ];
 
     if (validModels.includes(modelId)) {
-      this.activeModel = modelId;
+      this.activeModel = this.normalizeGeminiModelId(modelId);
       return { success: true, activeModel: this.activeModel };
     }
     return { success: false, activeModel: this.activeModel };
@@ -114,34 +132,34 @@ export class LLMService {
 
     return [
       {
-        id: "gemini-2.0-flash",
-        name: "Google Gemini 2.0 Flash",
+        id: "gemini-3.5-flash-lite",
+        name: "Google Gemini 3.5 Flash Lite",
         provider: "google",
-        description: "Ultra-fast multimodal reasoning with tool calling & live web execution",
+        description: "Ultra-fast multimodal Bengali reasoning with Gemini Studio Voice",
         isConfigured: hasGemini,
         latencyMs: 320
       },
       {
-        id: "gemini-1.5-pro",
-        name: "Google Gemini 1.5 Pro",
+        id: "gemini-3.1-pro-preview",
+        name: "Google Gemini 3.1 Pro",
         provider: "google",
         description: "Deep analytical intelligence and long-context problem solving",
         isConfigured: hasGemini,
         latencyMs: 850
       },
       {
-        id: "claude-3-5-sonnet",
-        name: "Anthropic Claude 3.5 Sonnet",
+        id: "claude-sonnet-4-6",
+        name: "Anthropic Claude Sonnet 4.6",
         provider: "anthropic",
         description: "State-of-the-art nuanced Bengali conversation, tools & code reasoning",
         isConfigured: hasClaude,
         latencyMs: 640
       },
       {
-        id: "claude-3-7-sonnet",
-        name: "Anthropic Claude 3.7 Sonnet",
+        id: "claude-opus-4-6",
+        name: "Anthropic Claude Opus 4.6",
         provider: "anthropic",
-        description: "Hybrid fast and extended thinking model for complex decisions",
+        description: "Extended deep thinking model for complex architectural decisions",
         isConfigured: hasClaude,
         latencyMs: 980
       },
@@ -177,49 +195,66 @@ export class LLMService {
     if (!this.anthropicClient && env.ANTHROPIC_API_KEY) this.initClients();
 
     const prefersClaude = requestedModel.startsWith("claude") || requestedModel === "anthropic";
-    const prefersGemini = requestedModel.startsWith("gemini") || requestedModel === "google" || requestedModel === "auto";
+    const systemInstruction = options.systemInstruction || LYRA_SYSTEM_PROMPT;
 
-    // 1. Try Gemini with Tool Execution if configured
-    if (prefersGemini && this.googleClient) {
-      try {
-        const geminiModel = requestedModel.includes("pro") ? "gemini-1.5-pro" : "gemini-2.0-flash";
-        const systemInstruction = options.systemInstruction || LYRA_SYSTEM_PROMPT;
+    const tryGemini = async (): Promise<AIGenerateResult | null> => {
+      if (!this.googleClient) return null;
+      const geminiCandidates = requestedModel.includes("pro")
+        ? ["gemini-3.1-pro-preview", "gemini-2.5-pro", "gemini-pro-latest", "gemini-3-flash-preview"]
+        : ["gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.5-flash"];
 
-        const response = await this.googleClient.models.generateContent({
-          model: geminiModel,
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: `${systemInstruction}\n\nUser Question: ${userPrompt}` }]
-            }
-          ]
-        });
+      const contents = [
+        ...history
+          .filter((m) => m.role !== "system" && m.content.trim().length > 0)
+          .slice(-8)
+          .map((m) => ({
+            role: m.role === "assistant" ? ("model" as const) : ("user" as const),
+            parts: [{ text: m.content }]
+          })),
+        { role: "user" as const, parts: [{ text: userPrompt }] }
+      ];
 
-        const replyText = response.text?.trim() || "";
-        if (replyText) {
-          return {
-            reply: replyText,
-            modelUsed: geminiModel,
-            provider: "google",
-            latencyMs: Date.now() - startTime,
-            language,
-            timestamp: new Date().toISOString(),
-            executedTools
-          };
+      for (const geminiModel of geminiCandidates) {
+        try {
+          const response = await this.googleClient.models.generateContent({
+            model: geminiModel,
+            config: {
+              systemInstruction,
+              temperature: options.temperature,
+              maxOutputTokens: options.maxTokens
+            },
+            contents
+          });
+
+          const replyText = response.text?.trim() || "";
+          if (replyText) {
+            return {
+              reply: replyText,
+              modelUsed: geminiModel,
+              provider: "google",
+              latencyMs: Date.now() - startTime,
+              language,
+              timestamp: new Date().toISOString(),
+              executedTools
+            };
+          }
+        } catch (err) {
+          console.warn(`Gemini model ${geminiModel} warning:`, err);
         }
-      } catch (err) {
-        console.warn("Gemini generation error, checking Claude fallback:", err);
       }
-    }
+      return null;
+    };
 
-    // 2. Try Claude 3.5 / 3.7 with Tool Calling if configured
-    if ((prefersClaude || !this.googleClient) && this.anthropicClient) {
+    const tryClaude = async (): Promise<AIGenerateResult | null> => {
+      if (!this.anthropicClient) return null;
       try {
-        const claudeModel = requestedModel.includes("3-7")
-          ? "claude-3-7-sonnet-latest"
-          : "claude-3-5-sonnet-20241022";
+        const claudeModel =
+          requestedModel.includes("opus") || requestedModel.includes("3-7")
+            ? "claude-opus-4-6"
+            : requestedModel.includes("haiku")
+            ? "claude-haiku-4-5-20251001"
+            : "claude-sonnet-4-6";
 
-        const systemInstruction = options.systemInstruction || LYRA_SYSTEM_PROMPT;
         const messages: Anthropic.MessageParam[] = [
           ...history.map((m) => ({
             role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
@@ -228,7 +263,6 @@ export class LLMService {
           { role: "user", content: userPrompt }
         ];
 
-        // Claude Tools configuration
         const claudeTools: Anthropic.Tool[] = [
           {
             name: "web_search",
@@ -299,7 +333,6 @@ export class LLMService {
           tools: claudeTools
         });
 
-        // Handle tool use loop
         if (response.stop_reason === "tool_use") {
           const toolCalls = response.content.filter((c) => c.type === "tool_use") as Anthropic.ToolUseBlock[];
           const toolResults: Anthropic.ToolResultBlockParam[] = [];
@@ -346,7 +379,6 @@ export class LLMService {
             });
           }
 
-          // Follow-up generation with tool results
           response = await this.anthropicClient.messages.create({
             model: claudeModel,
             max_tokens: options.maxTokens || 600,
@@ -374,8 +406,21 @@ export class LLMService {
           };
         }
       } catch (err) {
-        console.warn("Claude generation error, falling back to autonomous agent engine:", err);
+        console.warn("Claude generation warning, checking Gemini/local fallback:", err);
       }
+      return null;
+    };
+
+    if (prefersClaude) {
+      const claudeRes = await tryClaude();
+      if (claudeRes) return claudeRes;
+      const geminiFallback = await tryGemini();
+      if (geminiFallback) return geminiFallback;
+    } else if (requestedModel !== "local-lyra") {
+      const geminiRes = await tryGemini();
+      if (geminiRes) return geminiRes;
+      const claudeFallback = await tryClaude();
+      if (claudeFallback) return claudeFallback;
     }
 
     // 3. Autonomous Reasoning Agent (ChatGPT / Claude capability with zero keys required)
@@ -418,6 +463,9 @@ export class LLMService {
 
     // 1. Sleep / Rest Command
     if (
+      clean.includes("bisram") ||
+      clean.includes("bishram") ||
+      clean.includes("বিশ্রাম") ||
       clean.includes("rest neo") ||
       clean.includes("rest nao") ||
       clean.includes("rest now") ||
@@ -431,13 +479,20 @@ export class LLMService {
       clean.includes("slip mode") ||
       clean.includes("স্লিপ মোড") ||
       clean.includes("অফ হও") ||
-      clean.includes("বন্ধ হও")
+      clean.includes("অফ হয়ে যাও") ||
+      clean.includes("অফ হয়ে যাও") ||
+      clean.includes("বন্ধ হও") ||
+      clean.includes("off hou") ||
+      clean.includes("bondho hou") ||
+      clean.includes("bandho hou") ||
+      clean.includes("turn off") ||
+      clean.includes("go offline")
     ) {
       return {
         reply:
           lang === "bn"
-            ? "জি ইয়াসিন স্যার, আমি এখন রেস্ট নিচ্ছি। আপনার প্রয়োজন হলে শুধু 'Hey LYRA' বলবেন, আমি সাথে সাথে সজাগ হয়ে যাব।"
-            : "Understood Yeasin Sir, entering rest mode now. Just say 'Hey LYRA' whenever you need me!",
+            ? "জি ইয়াসিন স্যার, আমি এখন বিশ্রাম (অফ) মোডে যাচ্ছি। আমাকে আবার সক্রিয় করতে শুধু 'Hey LYRA' বলবেন।"
+            : "Understood Yeasin Sir, entering standby rest mode now. Just say 'Hey LYRA' whenever you want to activate me again!",
         executedTools
       };
     }

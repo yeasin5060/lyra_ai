@@ -40,7 +40,9 @@ export default function BottomSubtitleDock({
   // User's spoken query
   const userQueryText =
     transcript ||
-    "ভয়েস বা টেক্সটে লায়রাকে যেকোনো প্রশ্ন বা নির্দেশ দিন...";
+    (isSleeping
+      ? "বিশ্রাম (অফ) মোড • সক্রিয় করতে বলুন 'Hey LYRA'"
+      : "ভয়েস বা টেক্সটে লায়রাকে যেকোনো প্রশ্ন বা নির্দেশ দিন...");
 
   // LYRA's spoken response text
   const lyraSpeechText =
@@ -96,7 +98,7 @@ export default function BottomSubtitleDock({
           />
           <span className="truncate">
             {isSleeping
-              ? "লায়রা রেস্ট নিচ্ছে ('Hey LYRA' বলুন)..."
+              ? "বিশ্রাম (অফ) মোড ('Hey LYRA' বলুন)..."
               : isListening
               ? "লায়রা শুনছে..."
               : isSpeaking
@@ -137,7 +139,11 @@ export default function BottomSubtitleDock({
               type="text"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="লায়রাকে নির্দেশ দিন (যেমন: 'আজকের খবর বলো')..."
+              placeholder={
+                isSleeping
+                  ? "সক্রিয় করতে 'Hey LYRA' বলুন বা লিখুন..."
+                  : "লায়রাকে নির্দেশ দিন (যেমন: 'তুমি বিশ্রাম নেও' বা 'আজকের খবর বলো')..."
+              }
               className="flex-1 bg-transparent px-3 py-1.5 text-xs text-white placeholder-gray-500 outline-none font-sans"
               autoFocus
             />

@@ -101,10 +101,10 @@ export default function LeftCoreHud({
                 onToggleSleep?.();
               }}
               className="flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition cursor-pointer"
-              title="Click or say 'Hey LYRA' to wake"
+              title="Click or say 'Hey LYRA' to activate"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              RESTING
+              STANDBY
             </button>
           ) : (
             <button
@@ -114,7 +114,7 @@ export default function LeftCoreHud({
                 onToggleSleep?.();
               }}
               className="flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 transition cursor-pointer"
-              title="Click or say 'রেস্ট নেও' to rest"
+              title="Click or say 'তুমি বিশ্রাম নেও' to turn off"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-ping" />
               LIVE

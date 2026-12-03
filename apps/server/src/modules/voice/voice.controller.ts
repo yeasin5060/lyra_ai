@@ -72,8 +72,8 @@ export class VoiceController {
     }
 
     try {
-      const audioBuffer = await voiceService.fetchTtsAudioStream(text, lang);
-      if (!audioBuffer || audioBuffer.length === 0) {
+      const audioResult = await voiceService.fetchTtsAudioStream(text, lang);
+      if (!audioResult.buffer || audioResult.buffer.length === 0) {
         res.status(502).json({
           success: false,
           message: "Unable to synthesize audio stream"
@@ -81,10 +81,10 @@ export class VoiceController {
         return;
       }
 
-      res.setHeader("Content-Type", "audio/mpeg");
-      res.setHeader("Content-Length", audioBuffer.length);
+      res.setHeader("Content-Type", audioResult.mimeType);
+      res.setHeader("Content-Length", audioResult.buffer.length);
       res.setHeader("Cache-Control", "public, max-age=86400");
-      res.send(audioBuffer);
+      res.send(audioResult.buffer);
     } catch (error) {
       console.error("TTS audio synthesis failed:", error);
       res.status(500).json({

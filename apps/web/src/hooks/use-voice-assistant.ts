@@ -20,9 +20,9 @@ export function isWakePattern(str: string): { isWake: boolean; commandAfterWake?
   if (!str) return null;
   const clean = str.trim();
   const patterns = [
-    /\b(hey|hi|hello|ok|okay)?\s*(lyra|layra|lera|lira|laura|lyrah|lara|lyla|leera)\b/i,
-    /(হে|হেই|এই|হাই|হ্যালো|ওকে)?\s*(লায়রা|লায়রা|লাইরা|লাযরা|লারা|লাইলা|লায়লা)/i,
-    /(wake\s*up|জেগে\s*ওঠো|ওঠো|জেগে\s*যাও|উঠে\s*পড়ো|উঠে\s*পর|এক্টিভ\s*হও|active\s*now)/i
+    /\b(hey|hi|hello|ok|okay|hie|he|a|ei)?\s*(lyra|layra|lera|lira|laura|lyrah|lara|lyla|leera)\b/i,
+    /(হে|হেই|এই|হাই|হ্যালো|ওকে|আরে|শোনো)?\s*(লায়রা|লায়রা|লাইরা|লাযরা|লারা|লাইলা|লায়লা)/i,
+    /(wake\s*up|জেগে\s*ওঠো|ওঠো|জেগে\s*যাও|উঠে\s*পড়ো|উঠে\s*পর|এক্টিভ\s*হও|active\s*now|active\s*ho|চালু\s*হও|বিশ্রাম\s*থেকে\s*ওঠো)/i
   ];
   for (const p of patterns) {
     const match = clean.match(p);
@@ -35,12 +35,49 @@ export function isWakePattern(str: string): { isWake: boolean; commandAfterWake?
   return null;
 }
 
+export function isSleepPattern(str: string): boolean {
+  if (!str) return false;
+  const cleanLower = str.toLowerCase().trim();
+  return (
+    cleanLower.includes("bisram") ||
+    cleanLower.includes("bishram") ||
+    cleanLower.includes("বিশ্রাম") ||
+    cleanLower.includes("rest neo") ||
+    cleanLower.includes("rest nao") ||
+    cleanLower.includes("rest now") ||
+    cleanLower.includes("take rest") ||
+    cleanLower.includes("রেস্ট নেও") ||
+    cleanLower.includes("রেস্ট নাও") ||
+    cleanLower.includes("রেস্ট") ||
+    cleanLower.includes("ঘুমাও") ||
+    cleanLower.includes("ঘুমা") ||
+    cleanLower.includes("ghomao") ||
+    cleanLower.includes("ghumao") ||
+    cleanLower.includes("ghuma") ||
+    cleanLower.includes("sleep mode") ||
+    cleanLower.includes("slip mode") ||
+    cleanLower.includes("seep mode") ||
+    cleanLower.includes("lyra sleep") ||
+    cleanLower.includes("lyra slip") ||
+    cleanLower.includes("go to sleep") ||
+    cleanLower.includes("স্লিপ মোড") ||
+    cleanLower.includes("অফ হও") ||
+    cleanLower.includes("অফ হয়ে যাও") ||
+    cleanLower.includes("বন্ধ হও") ||
+    cleanLower.includes("off hou") ||
+    cleanLower.includes("bondho hou") ||
+    cleanLower.includes("bandho hou") ||
+    cleanLower.includes("turn off") ||
+    cleanLower.includes("go offline")
+  );
+}
+
 export function useVoiceAssistant() {
-  const [state, setState] = useState<AssistantState>("idle");
-  const [isSleeping, setIsSleeping] = useState<boolean>(false);
+  const [state, setState] = useState<AssistantState>("sleeping");
+  const [isSleeping, setIsSleeping] = useState<boolean>(true);
   const [transcript, setTranscript] = useState("");
   const [lastResponse, setLastResponse] = useState<string>(
-    "হ্যালো! আমি লায়রা। আমার ভয়েস ইঞ্জিন সর্বদা সক্রিয় আছে। মুখে যেকোনো প্রশ্ন করলেই আমি মিষ্টি কণ্ঠে উত্তর দেব।"
+    "আমি এখন বিশ্রাম (অফ) মোডে আছি। আমাকে সক্রিয় করতে শুধু বলুন — 'Hey LYRA'।"
   );
   const [preferredLang, setPreferredLang] = useState<"auto" | "bn" | "en">("auto");
   const [detectedLang, setDetectedLang] = useState<DetectedLanguage>("bn");
@@ -52,16 +89,17 @@ export function useVoiceAssistant() {
     {
       id: "initial-welcome",
       sender: "lyra",
-      text: "হ্যালো! আমি লায়রা। আমি সবসময় আপনার কথা শুনছি। ফেসবুক, ইউটিউব, হোয়াটসঅ্যাপের মেসেজ বা যেকোনো বিষয়ে কথা বলুন!",
+      text: "আমি বিশ্রাম (অফ) মোডে আছি। সক্রিয় করতে বলুন 'Hey LYRA', এবং বন্ধ করতে বলুন 'তুমি বিশ্রাম নেও'।",
       language: "bn",
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     }
   ]);
   const [isMuted, setIsMuted] = useState(false);
-  const [audioLevels, setAudioLevels] = useState<number[]>([15, 25, 40, 20, 35, 18, 45, 30, 22]);
+  const [audioLevels, setAudioLevels] = useState<number[]>([6, 8, 12, 10, 8, 12, 10, 6, 4]);
 
-  const isSleepingRef = useRef(false);
+  const isSleepingRef = useRef(true);
   const isSpeakingRef = useRef(false);
+  const lastWakeTimeRef = useRef(0);
   const hasProcessedRef = useRef(false);
   const processQueryRef = useRef<(text: string) => Promise<void>>(async () => { });
 
@@ -122,11 +160,11 @@ export function useVoiceAssistant() {
             setState("sleeping");
           } else {
             setState("listening");
-            // Resume continuous listening automatically
-            setTimeout(() => {
-              speechRecognizer.resumeListening();
-            }, 300);
           }
+          // Always keep mic listening silently in the background (so 'Hey LYRA' wakes from sleep!)
+          setTimeout(() => {
+            speechRecognizer.resumeListening();
+          }, 300);
           onComplete?.();
         },
         onError: () => {
@@ -135,8 +173,10 @@ export function useVoiceAssistant() {
             setState("sleeping");
           } else {
             setState("listening");
-            speechRecognizer.resumeListening();
           }
+          setTimeout(() => {
+            speechRecognizer.resumeListening();
+          }, 300);
           onComplete?.();
         }
       });
@@ -148,9 +188,10 @@ export function useVoiceAssistant() {
     setIsSleeping(true);
     isSleepingRef.current = true;
     setState("sleeping");
+    setTranscript("");
 
     const farewell =
-      "জি ইয়াসিন স্যার, আমি এখন রেস্ট নিচ্ছি। আপনার প্রয়োজন হলে শুধু 'Hey LYRA' বলবেন, আমি সাথে সাথে সজাগ হয়ে যাব।";
+      "জি ইয়াসিন স্যার, আমি এখন বিশ্রাম নিচ্ছি (অফ হলাম)। আবার সক্রিয় করতে শুধু 'Hey LYRA' বলুন।";
     setLastResponse(farewell);
     speakReply(farewell, "bn", () => {
       setState("sleeping");
@@ -159,6 +200,10 @@ export function useVoiceAssistant() {
 
   const wakeUp = useCallback(
     (commandOrEvent?: string | unknown) => {
+      const now = Date.now();
+      if (now - lastWakeTimeRef.current < 1200) return;
+      lastWakeTimeRef.current = now;
+
       const commandAfterWake = typeof commandOrEvent === "string" ? commandOrEvent : undefined;
       setIsSleeping(false);
       isSleepingRef.current = false;
@@ -172,7 +217,7 @@ export function useVoiceAssistant() {
         return;
       }
 
-      const wakeMsg = "জি ইয়াসিন স্যার! আমি জেগে উঠেছি। বলুন, আপনার জন্য কি করতে পারি?";
+      const wakeMsg = "জি ইয়াসিন স্যার! আমি সক্রিয় হয়েছি। বলুন, আপনার জন্য কি করতে পারি?";
       setLastResponse(wakeMsg);
       speakReply(wakeMsg, "bn");
     },
@@ -190,9 +235,7 @@ export function useVoiceAssistant() {
       // Avoid processing if already speaking
       if (isSpeakingRef.current) return;
 
-      const cleanLower = query.toLowerCase();
-
-      // Check if user is saying wake word while sleeping
+      // Check if user is saying wake word while sleeping (nothing else activates LYRA!)
       if (isSleepingRef.current) {
         const wakeCheck = isWakePattern(query);
         if (wakeCheck) {
@@ -201,36 +244,13 @@ export function useVoiceAssistant() {
         return;
       }
 
-      // Check for sleep / rest command:
-      // "এখন তুমি রেস্ট নেও", "রেস্ট নাও", "rest neo", "take rest", "ঘুমাও", etc.
-      if (
-        cleanLower.includes("rest neo") ||
-        cleanLower.includes("rest nao") ||
-        cleanLower.includes("rest now") ||
-        cleanLower.includes("take rest") ||
-        cleanLower.includes("রেস্ট নেও") ||
-        cleanLower.includes("রেস্ট নাও") ||
-        cleanLower.includes("রেস্ট") ||
-        cleanLower.includes("ঘুমাও") ||
-        cleanLower.includes("ঘুমা") ||
-        cleanLower.includes("ghomao") ||
-        cleanLower.includes("ghumao") ||
-        cleanLower.includes("ghuma") ||
-        cleanLower.includes("sleep mode") ||
-        cleanLower.includes("slip mode") ||
-        cleanLower.includes("seep mode") ||
-        cleanLower.includes("lyra sleep") ||
-        cleanLower.includes("lyra slip") ||
-        cleanLower.includes("go to sleep") ||
-        cleanLower.includes("স্লিপ মোড") ||
-        cleanLower.includes("অফ হও") ||
-        cleanLower.includes("বন্ধ হও") ||
-        cleanLower.includes("off hou")
-      ) {
+      // Check for sleep / rest / off command ("তুমি বিশ্রাম নেও", "রেস্ট নেও", "অফ হও", etc.)
+      if (isSleepPattern(query)) {
         goToSleep();
         return;
       }
 
+      const cleanLower = query.toLowerCase();
       setErrorMessage(null);
       setState("processing");
       const localLangDetection = detectLanguage(query);
@@ -506,24 +526,26 @@ export function useVoiceAssistant() {
 
     setIsAutoVoiceActive(true);
     setErrorMessage(null);
-    setState("listening");
+    setState(isSleepingRef.current ? "sleeping" : "listening");
 
     speechRecognizer.setLanguage(preferredLang);
     speechRecognizer.start(
       {
         onStart: () => {
-          if (!isSpeakingRef.current && !isSleepingRef.current) {
-            setState("listening");
+          if (!isSpeakingRef.current) {
+            setState(isSleepingRef.current ? "sleeping" : "listening");
           }
         },
-        onResult: (text) => {
-          if (!isSpeakingRef.current) {
+        onResult: (text, isFinal) => {
+          if (isSpeakingRef.current) return;
+
+          if (!isSleepingRef.current) {
             setTranscript(text);
-          }
-          // Instant wake detection even on interim text while sleeping!
-          if (isSleepingRef.current && !isSpeakingRef.current) {
+          } else if (isFinal) {
+            // While sleeping, wake on final utterance containing 'Hey LYRA' so trailing commands aren't cut off
             const wakeMatch = isWakePattern(text);
             if (wakeMatch) {
+              setTranscript(text);
               speechRecognizer.pauseTemporarily();
               wakeUp(wakeMatch.commandAfterWake);
             }

@@ -155,6 +155,7 @@ export class SoftFemaleVoiceSynthesizer {
         const ttsUrl = `/api/voice/tts?text=${encodeURIComponent(text.trim())}&lang=${lang}`;
 
         const audio = new Audio(ttsUrl);
+        audio.preload = "auto";
         this.currentAudio = audio;
 
         let ended = false;
