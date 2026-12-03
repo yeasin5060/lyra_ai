@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Command, Globe, Radio, Sparkles, Volume2 } from "lucide-react";
+import { Bell, Globe, Sparkles, Volume2 } from "lucide-react";
 import { softVoiceSynthesizer } from "@/lib/voice/speech-synthesizer";
 
 interface Props {

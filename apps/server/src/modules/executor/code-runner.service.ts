@@ -2,6 +2,13 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import {
+  getSanitizedProcessEnv,
+  validateMathExpression,
+  validateSandboxCode
+} from "../../security/security-guard.service.js";
+
+const MAX_OUTPUT_BYTES = 32 * 1024;
 
 export interface CodeExecutionResult {
   success: boolean;
@@ -14,15 +21,26 @@ export interface CodeExecutionResult {
 
 export class CodeRunnerService {
   /**
-   * Executes Python code securely with timeout and returns real stdout/stderr.
+   * Executes Python code securely inside sandbox guards with timeout and returns real stdout/stderr.
    */
   public async executePython(code: string, timeoutMs = 8000): Promise<CodeExecutionResult> {
     const startTime = Date.now();
+    const check = validateSandboxCode(code, "python");
+    if (!check.safe) {
+      return {
+        success: false,
+        language: "python",
+        stdout: "",
+        stderr: check.reason || "Blocked by security policy.",
+        executionTimeMs: 0,
+        exitCode: -1
+      };
+    }
+
     const tempDir = os.tmpdir();
     const tempFile = path.join(tempDir, `lyra_script_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.py`);
 
     try {
-      // Write python code to temporary file
       await fs.writeFile(tempFile, code, "utf-8");
 
       return await new Promise<CodeExecutionResult>((resolve) => {
@@ -30,16 +48,20 @@ export class CodeRunnerService {
         let stderr = "";
 
         const child = spawn("python", [tempFile], {
-          timeout: timeoutMs,
-          env: { ...process.env, PYTHONIOENCODING: "utf-8" }
+          timeout: Math.min(timeoutMs, 10000),
+          env: getSanitizedProcessEnv()
         });
 
         child.stdout.on("data", (data) => {
-          stdout += data.toString("utf-8");
+          if (stdout.length < MAX_OUTPUT_BYTES) {
+            stdout += data.toString("utf-8").slice(0, MAX_OUTPUT_BYTES - stdout.length);
+          }
         });
 
         child.stderr.on("data", (data) => {
-          stderr += data.toString("utf-8");
+          if (stderr.length < MAX_OUTPUT_BYTES) {
+            stderr += data.toString("utf-8").slice(0, MAX_OUTPUT_BYTES - stderr.length);
+          }
         });
 
         child.on("error", (err) => {
@@ -53,14 +75,14 @@ export class CodeRunnerService {
           });
         });
 
-        child.on("close", (code) => {
+        child.on("close", (codeVal) => {
           resolve({
-            success: code === 0,
+            success: codeVal === 0,
             language: "python",
             stdout: stdout.trim(),
             stderr: stderr.trim(),
             executionTimeMs: Date.now() - startTime,
-            exitCode: code
+            exitCode: codeVal
           });
         });
       });
@@ -74,7 +96,6 @@ export class CodeRunnerService {
         exitCode: -1
       };
     } finally {
-      // Clean up temp file
       try {
         await fs.unlink(tempFile);
       } catch {}
@@ -82,24 +103,41 @@ export class CodeRunnerService {
   }
 
   /**
-   * Executes JavaScript code snippet via Node.js.
+   * Executes JavaScript code snippet securely via Node.js with secret stripping & sandbox check.
    */
   public async executeJavaScript(code: string, timeoutMs = 8000): Promise<CodeExecutionResult> {
     const startTime = Date.now();
+    const check = validateSandboxCode(code, "javascript");
+    if (!check.safe) {
+      return {
+        success: false,
+        language: "javascript",
+        stdout: "",
+        stderr: check.reason || "Blocked by security policy.",
+        executionTimeMs: 0,
+        exitCode: -1
+      };
+    }
+
     return await new Promise<CodeExecutionResult>((resolve) => {
       let stdout = "";
       let stderr = "";
 
       const child = spawn("node", ["-e", code], {
-        timeout: timeoutMs
+        timeout: Math.min(timeoutMs, 10000),
+        env: getSanitizedProcessEnv()
       });
 
       child.stdout.on("data", (data) => {
-        stdout += data.toString("utf-8");
+        if (stdout.length < MAX_OUTPUT_BYTES) {
+          stdout += data.toString("utf-8").slice(0, MAX_OUTPUT_BYTES - stdout.length);
+        }
       });
 
       child.stderr.on("data", (data) => {
-        stderr += data.toString("utf-8");
+        if (stderr.length < MAX_OUTPUT_BYTES) {
+          stderr += data.toString("utf-8").slice(0, MAX_OUTPUT_BYTES - stderr.length);
+        }
       });
 
       child.on("error", (err) => {
@@ -113,24 +151,28 @@ export class CodeRunnerService {
         });
       });
 
-      child.on("close", (code) => {
+      child.on("close", (codeVal) => {
         resolve({
-          success: code === 0,
+          success: codeVal === 0,
           language: "javascript",
           stdout: stdout.trim(),
           stderr: stderr.trim(),
           executionTimeMs: Date.now() - startTime,
-          exitCode: code
+          exitCode: codeVal
         });
       });
     });
   }
 
   /**
-   * Quick evaluation of mathematical expressions or one-liners.
+   * Safe evaluation of mathematical expressions after strict token validation.
    */
   public async evalPythonMath(expression: string): Promise<string> {
-    const script = `import math\ntry:\n    res = ${expression}\n    print(res)\nexcept Exception as e:\n    print(f"Error: {e}")`;
+    const check = validateMathExpression(expression);
+    if (!check.valid) {
+      return check.reason || "Invalid math expression.";
+    }
+    const script = `import math\ntry:\n    res = ${check.sanitized}\n    print(res)\nexcept Exception as e:\n    print(f"Error: {e}")`;
     const result = await this.executePython(script, 4000);
     return result.stdout || result.stderr || "No output";
   }

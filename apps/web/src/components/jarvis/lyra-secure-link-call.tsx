@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
-import { Mic, MicOff, PhoneOff, Volume2, ShieldCheck, Sparkles, X } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Mic, MicOff, PhoneOff, X } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 
 interface Props {

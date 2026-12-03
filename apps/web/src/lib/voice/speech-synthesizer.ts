@@ -8,15 +8,13 @@ export interface SynthesisOptions {
   onError?: (err: unknown) => void;
 }
 
-// Global reference to prevent V8 Chromium garbage collection bug
-let activeUtterance: SpeechSynthesisUtterance | null = null;
-
 export class SoftFemaleVoiceSynthesizer {
   private synth: SpeechSynthesis | null = null;
   private voices: SpeechSynthesisVoice[] = [];
   private audioCtx: AudioContext | null = null;
   private currentAudio: HTMLAudioElement | null = null;
   private isAudioPlaying = false;
+  private activeSessionId = 0;
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -140,6 +138,7 @@ export class SoftFemaleVoiceSynthesizer {
 
     // Stop any currently playing audio or speech utterance
     this.stop();
+    const sessionId = ++this.activeSessionId;
 
     // Play subtle soft chime to wake audio hardware
     this.playChime(640, 0.12);
@@ -163,12 +162,15 @@ export class SoftFemaleVoiceSynthesizer {
           if (!ended) {
             ended = true;
             this.isAudioPlaying = false;
-            this.currentAudio = null;
+            if (this.currentAudio === audio) {
+              this.currentAudio = null;
+            }
             options.onEnd?.();
           }
         };
 
         audio.onplay = () => {
+          if (this.activeSessionId !== sessionId) return;
           this.isAudioPlaying = true;
           options.onStart?.();
         };
@@ -178,27 +180,42 @@ export class SoftFemaleVoiceSynthesizer {
         };
 
         audio.onerror = () => {
+          if (this.activeSessionId !== sessionId || ended) return;
           console.warn("Internal Next.js TTS route failed, attempting express server or Web Speech fallback");
-          // Try backend port 5000 if different
           const backendUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/voice/tts?text=${encodeURIComponent(text.trim())}&lang=${lang}`;
           const fallbackAudio = new Audio(backendUrl);
+          this.currentAudio = fallbackAudio;
           fallbackAudio.onplay = () => {
+            if (this.activeSessionId !== sessionId) return;
             this.isAudioPlaying = true;
             options.onStart?.();
           };
-          fallbackAudio.onended = markDone;
+          fallbackAudio.onended = () => {
+            this.isAudioPlaying = false;
+            if (this.currentAudio === fallbackAudio) this.currentAudio = null;
+            if (!ended) {
+              ended = true;
+              options.onEnd?.();
+            }
+          };
           fallbackAudio.onerror = () => {
+            if (this.activeSessionId !== sessionId || ended) return;
             this.speakWebSpeechFallback(text, lang, voice, options);
           };
           const fbPromise = fallbackAudio.play();
           if (fbPromise) {
-            fbPromise.catch(() => this.speakWebSpeechFallback(text, lang, voice, options));
+            fbPromise.catch(() => {
+              if (this.activeSessionId === sessionId && !ended) {
+                this.speakWebSpeechFallback(text, lang, voice, options);
+              }
+            });
           }
         };
 
         const playPromise = audio.play();
         if (playPromise !== undefined) {
           playPromise.catch((err) => {
+            if (this.activeSessionId !== sessionId || ended) return;
             console.warn("Audio autoplay blocked or error, falling back to speech synthesis:", err);
             this.speakWebSpeechFallback(text, lang, voice, options);
           });
@@ -236,7 +253,6 @@ export class SoftFemaleVoiceSynthesizer {
     } catch {}
 
     const utterance = new SpeechSynthesisUtterance(text);
-    activeUtterance = utterance;
     if (typeof window !== "undefined") {
       (window as any).__lyraUtterance = utterance;
     }
@@ -268,7 +284,9 @@ export class SoftFemaleVoiceSynthesizer {
     const finish = () => {
       if (!hasEnded) {
         hasEnded = true;
-        activeUtterance = null;
+        if (typeof window !== "undefined") {
+          (window as any).__lyraUtterance = null;
+        }
         options.onEnd?.();
       }
     };
@@ -308,6 +326,7 @@ export class SoftFemaleVoiceSynthesizer {
   }
 
   public stop(): void {
+    this.activeSessionId++;
     if (this.currentAudio) {
       try {
         this.currentAudio.pause();
@@ -322,7 +341,9 @@ export class SoftFemaleVoiceSynthesizer {
         this.synth.cancel();
       } catch {}
     }
-    activeUtterance = null;
+    if (typeof window !== "undefined") {
+      (window as any).__lyraUtterance = null;
+    }
   }
 
   public isSpeaking(): boolean {

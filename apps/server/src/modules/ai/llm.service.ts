@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import Anthropic from "@anthropic-ai/sdk";
 import { env } from "../../config/env.js";
-import { agentToolsService, type AgentToolResult } from "./agent-tools.service.js";
+import { agentToolsService } from "./agent-tools.service.js";
 
 export interface AIModelInfo {
   id: string;

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Sparkles, Terminal, Volume2, Zap } from "lucide-react";
+import { Terminal, Zap } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 
 interface Props {

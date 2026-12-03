@@ -14,6 +14,7 @@ export class SpeechRecognizer {
   private recognition: any = null;
   private isListening = false;
   private isAutoListening = false;
+  private isPaused = false;
   private selectedLanguage = "bn-BD";
   private currentTranscript = "";
   private silenceTimer: any = null;
@@ -78,6 +79,7 @@ export class SpeechRecognizer {
 
     this.callbacks = callbacks;
     this.isAutoListening = autoLoop;
+    this.isPaused = false;
     this.currentTranscript = "";
     this.recognition.lang = this.selectedLanguage;
 
@@ -130,6 +132,12 @@ export class SpeechRecognizer {
       this.isListening = false;
       if (this.silenceTimer) clearTimeout(this.silenceTimer);
 
+      // Do not dispatch transcripts or auto-restart while paused (e.g. while LYRA is speaking)
+      if (this.isPaused) {
+        this.currentTranscript = "";
+        return;
+      }
+
       if (this.currentTranscript) {
         const captured = this.currentTranscript;
         this.currentTranscript = "";
@@ -137,9 +145,9 @@ export class SpeechRecognizer {
       }
 
       // Auto reconnect continuous loop if active
-      if (this.isAutoListening) {
+      if (this.isAutoListening && !this.isPaused) {
         setTimeout(() => {
-          if (this.isAutoListening && !this.isListening) {
+          if (this.isAutoListening && !this.isListening && !this.isPaused) {
             try {
               this.recognition.start();
             } catch {}
@@ -158,7 +166,9 @@ export class SpeechRecognizer {
 
   public stop(): void {
     this.isAutoListening = false;
+    this.isPaused = false;
     if (this.silenceTimer) clearTimeout(this.silenceTimer);
+    this.currentTranscript = "";
     if (this.recognition && this.isListening) {
       try {
         this.recognition.stop();
@@ -168,6 +178,9 @@ export class SpeechRecognizer {
   }
 
   public pauseTemporarily(): void {
+    this.isPaused = true;
+    if (this.silenceTimer) clearTimeout(this.silenceTimer);
+    this.currentTranscript = "";
     if (this.recognition && this.isListening) {
       try {
         this.recognition.stop();
@@ -176,6 +189,7 @@ export class SpeechRecognizer {
   }
 
   public resumeListening(): void {
+    this.isPaused = false;
     if (this.isAutoListening && this.recognition && !this.isListening) {
       try {
         this.recognition.start();

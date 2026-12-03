@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mic, MessageSquare, Send, X, Sparkles } from "lucide-react";
+import { Mic, MessageSquare, Send, X } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 
 interface Props {
@@ -37,34 +37,34 @@ export default function BottomSubtitleDock({
     setShowTextInput(false);
   };
 
-  // User's spoken query (or default context matching photo)
+  // User's spoken query
   const userQueryText =
     transcript ||
-    "আপনিও আপনার সরকারি সফরে যুক্ত না থাকলে তুমি আমার আজকের সারাদিনের সবগুলি ম্যাসেজ আমাকে পড়ে শোনাও যাতে কোনো জরুরি নোটিশ মিস না হয়";
+    "ভয়েস বা টেক্সটে লায়রাকে যেকোনো প্রশ্ন বা নির্দেশ দিন...";
 
-  // LYRA's spoken response text (or default response matching photo)
+  // LYRA's spoken response text
   const lyraSpeechText =
     lastResponse ||
-    "আচ্ছা স্যার! আজ কোনো নতুন জরুরি আপডেট আসেনি। তবে ফেসবুক মেসেঞ্জারে কাল সন্ধ্যায় আড্ডা দেওয়ার কথা জানতে চেয়েছেন আপনার ফ্রেন্ড তানভীর আহমেদ। এছাড়া লিঙ্কডইনে ডেভিড স্টার্লিং একটি মেসেজ দিয়েছেন। স্যার, এই মেসেজগুলোর কি কোনো উত্তর পাঠিয়ে দেব?";
+    "হ্যালো ইয়াসিন স্যার! আমি লায়রা — আপনার কণ্ঠ, মোবাইল, ক্রোম ব্রাউজার এবং রিয়েল-টাইম ডাটাবেসের সাথে সম্পূর্ণ সংযুক্ত আছি।";
 
   return (
     <div className="relative mx-auto w-full max-w-4xl select-none px-4 flex flex-col items-center gap-3">
-      {/* 1. Large Bengali Subtitle & Speech Block (Exact TV Photo Match!) */}
+      {/* 1. Large Bengali Subtitle & Speech Block */}
       <div className="text-center max-w-3xl px-2">
-        {/* User Query text in small subtle gray */}
-        <p className="text-[11px] sm:text-xs text-gray-400 font-sans tracking-wide leading-relaxed">
-          {userQueryText}
-        </p>
-
-        {/* LYRA Response in prominent bold white text */}
-        <p className="mt-1.5 text-sm sm:text-[15px] font-semibold text-white/95 leading-relaxed tracking-normal font-sans drop-shadow-sm">
-          {isListening ? (
+        {/* User Query text / Listening Status */}
+        <p className="text-[11px] sm:text-xs text-gray-400 font-sans tracking-wide leading-relaxed flex items-center justify-center gap-2">
+          {isListening && !transcript ? (
             <span className="text-emerald-400 font-bold animate-pulse">
               ● শুনছি ইয়াসিন স্যার... আপনার কথা বলুন...
             </span>
           ) : (
-            lyraSpeechText
+            <span>{userQueryText}</span>
           )}
+        </p>
+
+        {/* LYRA Response stays readable even while mic is actively listening */}
+        <p className="mt-1.5 text-sm sm:text-[15px] font-semibold text-white/95 leading-relaxed tracking-normal font-sans drop-shadow-sm">
+          {lyraSpeechText}
         </p>
       </div>
 

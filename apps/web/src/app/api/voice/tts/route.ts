@@ -90,9 +90,11 @@ export async function GET(request: NextRequest) {
   }
 
   const cleanText = text
+    .replace(/\0/g, "")
     .replace(/[*#_`~]/g, "")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    .slice(0, 1500);
 
   const isBengali = /[\u0980-\u09FF]/.test(cleanText) || lang === "bn";
   const targetVoice = isBengali ? "bn-BD-NabanitaNeural" : "en-US-AriaNeural";

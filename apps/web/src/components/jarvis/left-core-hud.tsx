@@ -3,15 +3,10 @@
 import React, { useEffect, useState } from "react";
 import {
   Cpu,
-  Tv,
-  Share2,
-  Radio,
-  Sparkles,
   MessageCircle,
   Instagram,
   Send,
-  Twitter,
-  ChevronRight
+  Twitter
 } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 

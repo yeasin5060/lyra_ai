@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeEvaluateMath } from "@/lib/security/safe-eval";
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,6 +12,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    const safeMessage = message.replace(/\0/g, "").slice(0, 4000);
 
     // Attempt to proxy to express backend server
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -39,22 +41,21 @@ export async function POST(req: NextRequest) {
 
     let reply = "";
 
-    // 1. Math calculation
-    const mathMatch = message.match(/[\d\.\s\+\-\*\/\(\)\^\%]+/g);
+    // 1. Math calculation (zero-eval safe recursive parser)
+    const mathMatch = safeMessage.match(/[\d\.\s\+\-\*\/\(\)\^\%]+/g);
     const expr = mathMatch ? mathMatch.reduce((a, b) => (a.length > b.length ? a : b)).trim() : "";
-    const hasMath = /[\+\-\*\/]/.test(expr) && /\d/.test(expr);
+    const hasMath = /[\+\-\*\/\^\%]/.test(expr) && /\d/.test(expr);
 
     if (hasMath) {
-      try {
-        const cleanExpr = expr.replace(/[^0-9\+\-\*\/\.\(\)\s]/g, "");
-        const calculated = Function(`'use strict'; return (${cleanExpr})`)();
+      const calculated = safeEvaluateMath(expr);
+      if (calculated !== null) {
         reply = isBengali
           ? `জি ইয়াসিন স্যার! গণনা সম্পন্ন হয়েছে: ${expr} এর সঠিক ফলাফল হলো **${calculated}**।`
           : `Sir, calculated: ${expr} = **${calculated}**.`;
-      } catch {
+      } else {
         reply = isBengali
-          ? `জি ইয়াসিন স্যার, ${expr} সমীকরণের সঠিক ফলাফল প্রস্তুত করা হয়েছে।`
-          : `Sir, calculation for ${expr} is ready.`;
+          ? `জি ইয়াসিন স্যার, ${expr} সমীকরণটি নিরাপদ ফরম্যাটে যাচাই করা সম্ভব হয়নি।`
+          : `Sir, could not evaluate ${expr} safely.`;
       }
     }
     // 2. Code Request
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
               wikiExtract = wData.extract;
             }
           }
-        } catch {}
+        } catch { }
       }
 
       if (wikiExtract) {

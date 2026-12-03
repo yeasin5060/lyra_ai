@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { assertSafeWebUrl } from "@/lib/security/safe-eval";
 
 function decodeEntities(text: string): string {
   return text
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
         const data = await res.json();
         return NextResponse.json(data);
       }
-    } catch {}
+    } catch { }
 
     // 2. Resilient Web fallback if backend server is offline
     let target = urlOrQuery.trim();
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
               break;
             }
           }
-        } catch {}
+        } catch { }
       }
       target =
         resolvedWiki ||
@@ -109,14 +110,11 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      const parsed = new URL(target);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return NextResponse.json({ success: false, message: "Only HTTP/HTTPS URLs are supported." }, { status: 400 });
-      }
+      const safeTarget = assertSafeWebUrl(target);
 
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 7000);
-      const pageRes = await fetch(parsed.toString(), {
+      const pageRes = await fetch(safeTarget, {
         headers: {
           "User-Agent":
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -127,8 +125,9 @@ export async function POST(req: NextRequest) {
       });
       clearTimeout(timeout);
 
-      const finalUrl = pageRes.url || parsed.toString();
-      const html = await pageRes.text();
+      const finalUrl = assertSafeWebUrl(pageRes.url || safeTarget);
+      const rawHtml = await pageRes.text();
+      const html = rawHtml.slice(0, 1_500_000);
       const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
       const title = titleMatch && titleMatch[1] ? cleanHtml(titleMatch[1]) : urlOrQuery;
 

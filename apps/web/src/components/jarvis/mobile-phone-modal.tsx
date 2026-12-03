@@ -8,14 +8,10 @@ import {
   Wifi,
   Usb,
   Battery,
-  UserPlus,
   Search,
   CheckCircle2,
-  AlertCircle,
   X,
-  Phone,
-  Signal,
-  ArrowRight
+  Signal
 } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 

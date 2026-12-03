@@ -6,6 +6,11 @@ import { worldIntelligenceService } from "../world/world.service.js";
 import { mediaPlatformService } from "../media/media.service.js";
 import { deviceService } from "../device/device.service.js";
 import { chromeReaderService } from "../browser/chrome-reader.service.js";
+import {
+  getSanitizedProcessEnv,
+  validateMathExpression,
+  validateSandboxCode
+} from "../../security/security-guard.service.js";
 
 export interface AgentToolResult {
   toolName: string;
@@ -140,6 +145,16 @@ export class AgentToolsService {
    */
   public async executePython(code: string, timeoutMs = 9000): Promise<AgentToolResult> {
     const startTime = Date.now();
+    const check = validateSandboxCode(code, "python");
+    if (!check.safe) {
+      return {
+        toolName: "execute_python",
+        success: false,
+        data: null,
+        summary: check.reason || "Blocked by security policy."
+      };
+    }
+
     const tempDir = os.tmpdir();
     const tempFile = path.join(tempDir, `lyra_agent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.py`);
 
@@ -151,15 +166,19 @@ export class AgentToolsService {
         let stderr = "";
 
         const child = spawn("python", [tempFile], {
-          timeout: timeoutMs,
-          env: { ...process.env, PYTHONIOENCODING: "utf-8" }
+          timeout: Math.min(timeoutMs, 10000),
+          env: getSanitizedProcessEnv()
         });
 
         child.stdout.on("data", (d) => {
-          stdout += d.toString("utf-8");
+          if (stdout.length < 32768) {
+            stdout += d.toString("utf-8").slice(0, 32768 - stdout.length);
+          }
         });
         child.stderr.on("data", (d) => {
-          stderr += d.toString("utf-8");
+          if (stderr.length < 32768) {
+            stderr += d.toString("utf-8").slice(0, 32768 - stderr.length);
+          }
         });
 
         child.on("error", (err) => {
@@ -206,20 +225,35 @@ export class AgentToolsService {
    */
   public async executeJavaScript(code: string, timeoutMs = 8000): Promise<AgentToolResult> {
     const startTime = Date.now();
+    const check = validateSandboxCode(code, "javascript");
+    if (!check.safe) {
+      return {
+        toolName: "execute_javascript",
+        success: false,
+        data: null,
+        summary: check.reason || "Blocked by security policy."
+      };
+    }
+
     try {
       return await new Promise<AgentToolResult>((resolve) => {
         let stdout = "";
         let stderr = "";
 
         const child = spawn("node", ["-e", code], {
-          timeout: timeoutMs
+          timeout: Math.min(timeoutMs, 10000),
+          env: getSanitizedProcessEnv()
         });
 
         child.stdout.on("data", (d) => {
-          stdout += d.toString("utf-8");
+          if (stdout.length < 32768) {
+            stdout += d.toString("utf-8").slice(0, 32768 - stdout.length);
+          }
         });
         child.stderr.on("data", (d) => {
-          stderr += d.toString("utf-8");
+          if (stderr.length < 32768) {
+            stderr += d.toString("utf-8").slice(0, 32768 - stderr.length);
+          }
         });
 
         child.on("error", (err) => {
@@ -261,10 +295,20 @@ export class AgentToolsService {
    * Mathematical and Scientific Evaluation in Python Kernel.
    */
   public async evalMath(expression: string): Promise<AgentToolResult> {
+    const check = validateMathExpression(expression);
+    if (!check.valid) {
+      return {
+        toolName: "eval_math",
+        success: false,
+        data: { expression },
+        summary: check.reason || "Blocked invalid math expression."
+      };
+    }
+
     const script = `
 import math
 try:
-    res = ${expression}
+    res = ${check.sanitized}
     print(res)
 except Exception as e:
     print(f"Error: {e}")
@@ -377,14 +421,22 @@ except Exception as e:
   public async readWorkspaceFile(relativeFilePath: string): Promise<AgentToolResult> {
     const workspaceRoot = process.cwd();
     const safePath = path.resolve(workspaceRoot, relativeFilePath);
+    const lowerRel = relativeFilePath.toLowerCase();
 
-    // Prevent directory traversal attacks
-    if (!safePath.startsWith(workspaceRoot)) {
+    // Prevent directory traversal and secret file exposure (.env, keys, db)
+    if (
+      !safePath.startsWith(workspaceRoot + path.sep) ||
+      lowerRel.includes(".env") ||
+      lowerRel.includes(".git") ||
+      lowerRel.includes("lyra_real_db") ||
+      lowerRel.endsWith(".pem") ||
+      lowerRel.endsWith(".key")
+    ) {
       return {
         toolName: "read_workspace_file",
         success: false,
         data: null,
-        summary: "Access denied: File outside workspace directory."
+        summary: "Access denied: Restricted or sensitive file path."
       };
     }
 

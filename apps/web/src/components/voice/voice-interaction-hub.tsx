@@ -14,8 +14,7 @@ import {
   Radio,
   Moon,
   SunMedium,
-  Mic,
-  MicOff
+  Mic
 } from "lucide-react";
 import LyraAvatar from "@/components/assistant/lyra-avatar";
 import VoiceWaveform from "@/components/voice/voice-waveform";
@@ -25,7 +24,7 @@ interface Props {
   externalQuery?: string;
 }
 
-export default function VoiceInteractionHub({ externalQuery }: Props) {
+export default function VoiceInteractionHub({ externalQuery: _externalQuery }: Props) {
   const {
     state,
     isSleeping,
@@ -38,7 +37,6 @@ export default function VoiceInteractionHub({ externalQuery }: Props) {
     isMuted,
     setIsMuted,
     audioLevels,
-    isAutoVoiceActive,
     micPermissionGranted,
     enableAutoVoice,
     goToSleep,

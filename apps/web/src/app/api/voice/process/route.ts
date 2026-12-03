@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { safeEvaluateMath } from "@/lib/security/safe-eval";
 
 export async function POST(req: NextRequest) {
   try {
@@ -115,7 +116,7 @@ export async function POST(req: NextRequest) {
         ? `জি ইয়াসিন স্যার, ক্রোম ব্রাউজারে "${pageTarget}" খোলা হচ্ছে এবং বিস্তারিত পড়ে শোনাচ্ছি।`
         : `Yes Yeasin Sir, inspecting "${pageTarget}" in Chrome browser now.`;
     }
-    // 3. Live Weather Report (Open-Meteo)
+    // 3. Live Weather Report (Open-Meteo with Multi-City Support)
     else if (
       clean.includes("weather") ||
       clean.includes("আবহাওয়া") ||
@@ -124,23 +125,36 @@ export async function POST(req: NextRequest) {
       clean.includes("বৃষ্টি") ||
       clean.includes("temperature")
     ) {
+      const cityMeta =
+        clean.includes("রংপুর") || clean.includes("rangpur")
+          ? { name: "Rangpur", labelBn: "রংপুরে", lat: 25.7439, lon: 89.2752 }
+          : clean.includes("সিলেট") || clean.includes("sylhet")
+            ? { name: "Sylhet", labelBn: "সিলেটে", lat: 24.8949, lon: 91.8687 }
+            : clean.includes("চট্টগ্রাম") || clean.includes("chittagong") || clean.includes("chattogram")
+              ? { name: "Chattogram", labelBn: "চট্টগ্রামে", lat: 22.3569, lon: 91.7832 }
+              : clean.includes("রাজশাহী") || clean.includes("rajshahi")
+                ? { name: "Rajshahi", labelBn: "রাজশাহীতে", lat: 24.3745, lon: 88.6042 }
+                : clean.includes("খুলনা") || clean.includes("khulna")
+                  ? { name: "Khulna", labelBn: "খুলনায়", lat: 22.8456, lon: 89.5403 }
+                  : { name: "Dhaka", labelBn: "ঢাকায়", lat: 23.8103, lon: 90.4125 };
+
       try {
         const weatherRes = await fetch(
-          "https://api.open-meteo.com/v1/forecast?latitude=23.8103&longitude=90.4125&current=temperature_2m,relative_humidity_2m,precipitation,weather_code",
+          `https://api.open-meteo.com/v1/forecast?latitude=${cityMeta.lat}&longitude=${cityMeta.lon}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code`,
           { signal: AbortSignal.timeout(3500) }
         );
         if (weatherRes.ok) {
           const wJson = await weatherRes.json();
-          const t = Math.round(wJson.current?.temperature_2m || 27);
+          const t = Math.round(wJson.current?.temperature_2m || 25);
           const h = Math.round(wJson.current?.relative_humidity_2m || 50);
           reply = isBengali
-            ? `জি ইয়াসিন স্যার, ওপেন-মেটিও রিয়েলটাইম তথ্যানুযায়ী ঢাকায় তাপমাত্রা বর্তমানে ${t} ডিগ্রি সেলসিয়াস, বাতাসের আর্দ্রতা ${h}% এবং আকাশ পরিষ্কার।`
-            : `Sir, live weather in Dhaka is currently ${t}°C with ${h}% humidity and clear skies.`;
+            ? `জি ইয়াসিন স্যার, ওপেন-মেটিও রিয়েলটাইম তথ্যানুযায়ী ${cityMeta.labelBn} তাপমাত্রা বর্তমানে ${t} ডিগ্রি সেলসিয়াস, বাতাসের আর্দ্রতা ${h}% এবং আকাশ পরিষ্কার।`
+            : `Sir, live weather in ${cityMeta.name} is currently ${t}°C with ${h}% humidity and clear skies.`;
         }
       } catch {
         reply = isBengali
-          ? "জি ইয়াসিন স্যার, ঢাকার বর্তমান তাপমাত্রা প্রায় ২৭ ডিগ্রি সেলসিয়াস, আর্দ্রতা ৪৮% এবং আকাশ পরিষ্কার। আবহাওয়া বেশ মনোরম।"
-          : "Sir, Dhaka weather currently stands at 27°C with 48% humidity and clear skies.";
+          ? `জি ইয়াসিন স্যার, ${cityMeta.labelBn} বর্তমান তাপমাত্রা প্রায় ২৫ ডিগ্রি সেলসিয়াস এবং আবহাওয়া বেশ মনোরম।`
+          : `Sir, weather in ${cityMeta.name} currently stands at 25°C with clear skies.`;
       }
     }
     // 4. Code Generation & Execution
@@ -174,18 +188,16 @@ export async function POST(req: NextRequest) {
     ) {
       const mathMatch = text.match(/[\d\.\s\+\-\*\/\(\)\^\%]+/g);
       const expr = mathMatch ? mathMatch.reduce((a, b) => (a.length > b.length ? a : b)).trim() : "";
-      if (expr && /[\+\-\*\/]/.test(expr) && /\d/.test(expr)) {
-        try {
-          // Safe arithmetic evaluation
-          const cleanExpr = expr.replace(/[^0-9\+\-\*\/\.\(\)\s]/g, "");
-          const calculated = Function(`'use strict'; return (${cleanExpr})`)();
+      if (expr && /[\+\-\*\/\^\%]/.test(expr) && /\d/.test(expr)) {
+        const calculated = safeEvaluateMath(expr);
+        if (calculated !== null) {
           reply = isBengali
             ? `জি ইয়াসিন স্যার, গণনা সম্পন্ন হয়েছে: ${expr} এর সঠিক ফলাফল হলো **${calculated}**।`
             : `Sir, calculated: ${expr} = **${calculated}**.`;
-        } catch {
+        } else {
           reply = isBengali
-            ? `জি ইয়াসিন স্যার, ${expr} সমীকরণের সঠিক ফলাফল গণনা করা হচ্ছে।`
-            : `Sir, calculated result for ${expr} is ready.`;
+            ? `জি ইয়াসিন স্যার, ${expr} সমীকরণটি নিরাপদ গাণিতিক ফরম্যাটে হিসাব করা যায়নি।`
+            : `Sir, could not evaluate ${expr} safely.`;
         }
       } else {
         reply = isBengali
@@ -294,7 +306,7 @@ export async function POST(req: NextRequest) {
               wikiExtract = wData.extract;
             }
           }
-        } catch {}
+        } catch { }
       }
 
       if (wikiExtract) {

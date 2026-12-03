@@ -16,7 +16,7 @@ export class WorldIntelligenceService {
    * Fetches real-time breaking news (Bangladesh & International).
    * Direct connection to Prothom Alo RSS & Google News Bangladesh feeds.
    */
-  public async getLatestNews(category = "prothomalo", lang: "bn" | "en" = "bn"): Promise<{
+  public async getLatestNews(_category = "prothomalo", lang: "bn" | "en" = "bn"): Promise<{
     articles: NewsArticle[];
     spokenSummary: string;
   }> {

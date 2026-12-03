@@ -11,12 +11,9 @@ import {
   Linkedin,
   Twitter,
   Music,
-  ExternalLink,
   Mic,
   Sparkles,
-  Radio,
-  Link2Off,
-  PlusCircle
+  Radio
 } from "lucide-react";
 
 interface Props {

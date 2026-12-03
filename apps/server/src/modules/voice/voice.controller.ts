@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { voiceService } from "./voice.service.js";
+import { clampText } from "../../security/security-guard.service.js";
 
 export class VoiceController {
   public detectLanguage(req: Request, res: Response): void {
@@ -43,7 +44,7 @@ export class VoiceController {
     }
 
     try {
-      const result = await voiceService.processVoice(text, language, history);
+      const result = await voiceService.processVoice(clampText(text, 2000), language, history);
       res.json({
         success: true,
         data: result
@@ -58,10 +59,11 @@ export class VoiceController {
   }
 
   public async synthesizeAudio(req: Request, res: Response): Promise<void> {
-    const text = (req.query.text as string) || (req.body?.text as string) || "";
+    const rawText = (req.query.text as string) || (req.body?.text as string) || "";
+    const text = typeof rawText === "string" ? clampText(rawText, 1500) : "";
     const lang = ((req.query.lang as string) || (req.body?.lang as string) || "bn") as "bn" | "en";
 
-    if (!text || typeof text !== "string" || !text.trim()) {
+    if (!text) {
       res.status(400).json({
         success: false,
         message: "Text parameter is required for TTS synthesis"

@@ -1,6 +1,6 @@
 "use client";
 
-import { Cpu, HeartHandshake, Mic2, Radio, Share2, Sparkles } from "lucide-react";
+import { HeartHandshake, Mic2, Radio, Share2 } from "lucide-react";
 
 export default function QuickStatsStrip() {
   const stats = [

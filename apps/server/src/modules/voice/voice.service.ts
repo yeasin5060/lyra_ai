@@ -410,7 +410,23 @@ export class VoiceService {
       clean.includes("গরম")
     ) {
       actionType = "weather";
-      const weatherResult = await worldIntelligenceService.getLiveWeather("Dhaka", lang);
+      const city =
+        clean.includes("রংপুর") || clean.includes("rangpur")
+          ? "Rangpur"
+          : clean.includes("সিলেট") || clean.includes("sylhet")
+          ? "Sylhet"
+          : clean.includes("চট্টগ্রাম") || clean.includes("chittagong") || clean.includes("chattogram")
+          ? "Chattogram"
+          : clean.includes("রাজশাহী") || clean.includes("rajshahi")
+          ? "Rajshahi"
+          : clean.includes("খুলনা") || clean.includes("khulna")
+          ? "Khulna"
+          : clean.includes("বরিশাল") || clean.includes("barishal")
+          ? "Barishal"
+          : clean.includes("ময়মনসিংহ") || clean.includes("mymensingh")
+          ? "Mymensingh"
+          : "Dhaka";
+      const weatherResult = await worldIntelligenceService.getLiveWeather(city, lang);
       reply = weatherResult.spokenSummary;
       actionPayload = weatherResult;
     }

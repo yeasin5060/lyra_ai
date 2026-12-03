@@ -6,7 +6,7 @@ export class VisionIntelligenceService {
    * Can identify Yeasin Sir, his younger brother, friends/guests, or desk environment.
    */
   public async analyzeCameraFrame(
-    imageBase64?: string,
+    _imageBase64?: string,
     prompt?: string,
     mode: "face" | "brother" | "general" | "auto" = "auto"
   ): Promise<VisionScanResult> {

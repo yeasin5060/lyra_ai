@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { llmService } from "./llm.service.js";
 import { codeRunnerService } from "../executor/code-runner.service.js";
 import { dbStoreService } from "../database/db-store.service.js";
+import { clampText } from "../../security/security-guard.service.js";
 
 export class AIController {
   public getModels(_req: Request, res: Response): void {
@@ -54,13 +55,14 @@ export class AIController {
     }
 
     try {
-      const response = await llmService.generateReply(message, history || [], {
+      const safeMessage = clampText(message, 4000);
+      const response = await llmService.generateReply(safeMessage, history || [], {
         model,
         language
       });
 
       void dbStoreService.saveConversation({
-        userQuery: message,
+        userQuery: safeMessage,
         assistantReply: response.reply,
         modelUsed: response.modelUsed,
         language: response.language,
@@ -84,7 +86,7 @@ export class AIController {
   public async executeCode(req: Request, res: Response): Promise<void> {
     const { code, language = "python", expression } = req.body as {
       code?: string;
-      language?: "python";
+      language?: "python" | "javascript";
       expression?: string;
     };
 
@@ -109,7 +111,10 @@ export class AIController {
         return;
       }
 
-      const result = await codeRunnerService.executePython(code);
+      const result =
+        language === "javascript"
+          ? await codeRunnerService.executeJavaScript(code)
+          : await codeRunnerService.executePython(code);
       res.json({
         success: result.success,
         data: result

@@ -1,17 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Activity,
-  Layers,
-  LayoutGrid,
-  Radio,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-  Zap,
-  BellRing
-} from "lucide-react";
+import { LayoutGrid, Sparkles } from "lucide-react";
 import JarvisCockpit from "@/components/jarvis/jarvis-cockpit";
 import JarvisBootScreen from "@/components/jarvis/jarvis-boot-screen";
 import MediaCommandCenter from "@/components/media/media-command-center";

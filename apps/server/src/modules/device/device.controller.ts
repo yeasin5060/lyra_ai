@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { deviceService } from "./device.service.js";
+import { clampText, sanitizePhoneNumber } from "../../security/security-guard.service.js";
 
 export class DeviceController {
   public async getStatus(_req: Request, res: Response): Promise<void> {
@@ -32,11 +33,22 @@ export class DeviceController {
 
   public async addContact(req: Request, res: Response): Promise<void> {
     const { name, nameBangla, phone, relationship, color } = req.body;
-    if (!name || !phone) {
+    if (!name || typeof name !== "string" || !phone || typeof phone !== "string") {
       res.status(400).json({ success: false, message: "Name and phone number are required" });
       return;
     }
-    const contact = await deviceService.addContact({ name, nameBangla, phone, relationship, color });
+    const safePhone = sanitizePhoneNumber(phone);
+    if (!safePhone) {
+      res.status(400).json({ success: false, message: "Invalid phone number format" });
+      return;
+    }
+    const contact = await deviceService.addContact({
+      name: clampText(name, 80),
+      nameBangla: typeof nameBangla === "string" ? clampText(nameBangla, 80) : clampText(name, 80),
+      phone: safePhone,
+      relationship: typeof relationship === "string" ? clampText(relationship, 60) : undefined,
+      color: typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color) ? color : "#10B981"
+    });
     res.json({ success: true, data: contact });
   }
 

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ExternalLink, Globe, Newspaper, Volume2, X, Sparkles, Tv, Maximize2, Minimize2 } from "lucide-react";
+import { ExternalLink, Globe, Newspaper, Volume2, X, Sparkles, Tv } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 
 export interface NewsItem {
@@ -89,8 +89,10 @@ export default function LiveNewsReaderModal({
   useEffect(() => {
     if (articles && articles.length > 0) {
       setLiveArticles(articles);
+    } else if (isOpen) {
+      void handleLangChange(newsLang);
     }
-  }, [articles]);
+  }, [articles, isOpen]);
 
   const handleLangChange = async (lang: "bn" | "en") => {
     setNewsLang(lang);
@@ -294,10 +296,11 @@ export default function LiveNewsReaderModal({
                   <button
                     onClick={() => {
                       cyberAudio.playNodeClick();
+                      const secondHeadline = displayList[1]?.title ? `। এছাড়া ${displayList[1].title}` : "";
                       const textToRead =
                         newsLang === "bn"
-                          ? `জি স্যার, প্রথম আলোর আজকের প্রধান খবর: ${displayList[0]?.title}। এছাড়া ${displayList[1]?.title}`
-                          : `Yes Sir, according to Prothom Alo: ${displayList[0]?.title}. Also, ${displayList[1]?.title}`;
+                          ? `জি স্যার, প্রথম আলোর আজকের প্রধান খবর: ${displayList[0]?.title || ""}${secondHeadline}`
+                          : `Yes Sir, according to Prothom Alo: ${displayList[0]?.title || ""}${displayList[1]?.title ? `. Also, ${displayList[1].title}` : ""}`;
                       onReadAloud?.(textToRead);
                     }}
                     className="flex items-center gap-1.5 rounded-lg bg-cyan-500/20 px-3 py-1 font-semibold text-cyan-300 border border-cyan-400/30 hover:bg-cyan-500/30 transition shadow-sm"

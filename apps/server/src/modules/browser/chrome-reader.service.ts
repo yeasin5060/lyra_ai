@@ -1,3 +1,5 @@
+import { assertSafePublicUrl } from "../../security/security-guard.service.js";
+
 export interface ChromeInspectionResult {
   url: string;
   title: string;
@@ -139,14 +141,13 @@ export class ChromeReaderService {
             };
           }
         }
-      } catch {}
+      } catch { }
     }
 
     // Fallback: Google News BD RSS (extract direct headlines & snippets since news.google.com links require JS redirect)
     try {
-      const newsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${
-        lang === "bn" ? "bn" : "en-US"
-      }&gl=BD&ceid=BD:${lang === "bn" ? "bn" : "en"}`;
+      const newsUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${lang === "bn" ? "bn" : "en-US"
+        }&gl=BD&ceid=BD:${lang === "bn" ? "bn" : "en"}`;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 5000);
       const searchRes = await fetch(newsUrl, {
@@ -177,7 +178,7 @@ export class ChromeReaderService {
           };
         }
       }
-    } catch {}
+    } catch { }
 
     return {
       url: `https://${lang === "bn" ? "bn" : "en"}.wikipedia.org/wiki/${encodeURIComponent(query)}`
@@ -227,10 +228,11 @@ export class ChromeReaderService {
     }
 
     try {
+      const safeTargetUrl = await assertSafePublicUrl(targetUrl);
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
 
-      const response = await fetch(targetUrl, {
+      const response = await fetch(safeTargetUrl, {
         headers: {
           "User-Agent": this.CHROME_USER_AGENT,
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
@@ -241,8 +243,9 @@ export class ChromeReaderService {
       });
       clearTimeout(timeout);
 
-      const finalUrl = response.url || targetUrl;
-      const html = await response.text();
+      const finalUrl = await assertSafePublicUrl(response.url || safeTargetUrl);
+      const rawHtml = await response.text();
+      const html = rawHtml.slice(0, 1_500_000);
 
       const ogTitle = this.extractMetaContent(html, "og:title");
       const titleTagMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);

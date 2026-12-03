@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs/promises";
-import os from "node:os";
 import type { ConnectedDevice, MobileContact, CallSession } from "./device.types.js";
 import { dbStoreService } from "../database/db-store.service.js";
+import { isValidIPv4, sanitizePhoneNumber } from "../../security/security-guard.service.js";
 
 export class DeviceService {
   private activeCall: CallSession | null = null;
@@ -25,7 +25,7 @@ export class DeviceService {
           await fs.access(p);
           return p;
         }
-      } catch {}
+      } catch { }
     }
     return candidates[0] || "adb";
   }
@@ -67,7 +67,7 @@ export class DeviceService {
           });
         }
       }
-    } catch {}
+    } catch { }
 
     // If no physical ADB phone connected right now, provide ready Companion state
     if (devices.length === 0) {
@@ -88,11 +88,19 @@ export class DeviceService {
    * Connects to a phone wirelessly using IP address and port (default 5555).
    */
   public async connectWirelessDevice(ip: string, port = 5555): Promise<{ success: boolean; message: string }> {
-    const adbPath = await this.getAdbPath();
     const cleanIp = ip.trim();
+    const numericPort = Number(port);
+    if (!isValidIPv4(cleanIp) || !Number.isInteger(numericPort) || numericPort < 1 || numericPort > 65535) {
+      return {
+        success: false,
+        message: "Security Policy: Invalid IPv4 address or port (must be 1-65535)."
+      };
+    }
+
+    const adbPath = await this.getAdbPath();
 
     return await new Promise((resolve) => {
-      const child = spawn(adbPath, ["connect", `${cleanIp}:${port}`], { timeout: 6000 });
+      const child = spawn(adbPath, ["connect", `${cleanIp}:${numericPort}`], { timeout: 6000 });
       let output = "";
       child.stdout.on("data", (d) => (output += d.toString("utf-8")));
       child.on("error", (err) => resolve({ success: false, message: `ADB Error: ${err.message}` }));
@@ -190,7 +198,12 @@ export class DeviceService {
     const rawNumber = numberMatches ? numberMatches[0] : null;
 
     const contactName = matchedContact ? matchedContact.nameBangla || matchedContact.name : rawNumber ? "অজ্ঞাত নাম্বার" : target;
-    const phoneNumber = matchedContact ? matchedContact.phone : rawNumber || "+8801700000000";
+    const candidatePhone = matchedContact ? matchedContact.phone : rawNumber || "+8801700000000";
+    const safePhone = sanitizePhoneNumber(candidatePhone);
+    if (!safePhone) {
+      throw new Error("Security Policy: Invalid or unsafe phone number format.");
+    }
+    const phoneNumber = safePhone;
 
     const adbPath = await this.getAdbPath();
     const devices = await this.getConnectedDevices();
@@ -257,7 +270,7 @@ export class DeviceService {
     const adbPath = await this.getAdbPath();
     try {
       spawn(adbPath, ["shell", "input", "keyevent", "KEYCODE_ENDCALL"], { timeout: 3000 });
-    } catch {}
+    } catch { }
 
     this.activeCall = null;
     return { success: true, message: "কল সমাপ্ত করা হয়েছে।" };

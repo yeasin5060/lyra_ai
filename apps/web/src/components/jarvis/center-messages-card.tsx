@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { MessageSquare, Volume2, X, ChevronRight, CheckCheck, Sparkles, Send } from "lucide-react";
+import { MessageSquare, Volume2, X, ChevronRight } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 
 export interface InboundChat {

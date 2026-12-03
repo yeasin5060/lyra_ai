@@ -23,7 +23,7 @@ export class VisionController {
     }
   }
 
-  public getStatus(req: Request, res: Response): void {
+  public getStatus(_req: Request, res: Response): void {
     res.status(200).json({
       success: true,
       data: {

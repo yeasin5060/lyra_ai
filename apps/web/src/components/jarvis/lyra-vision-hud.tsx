@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import {
-  Camera,
   CameraOff,
   Eye,
   Scan,
@@ -11,8 +10,6 @@ import {
   X,
   Sparkles,
   ShieldCheck,
-  Activity,
-  Zap,
   Volume2
 } from "lucide-react";
 import { motion } from "framer-motion";

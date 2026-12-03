@@ -18,7 +18,7 @@ interface InboundChatMessage {
 }
 
 export default function RightStreamHud({
-  dbStatus = "Connected",
+  dbStatus: _dbStatus = "Connected",
   onSelectChat
 }: Props) {
   const [chats, setChats] = useState<InboundChatMessage[]>([]);

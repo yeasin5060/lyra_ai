@@ -51,7 +51,7 @@ export default function JarvisCockpit({
   onTestVoice,
   isMuted = false,
   onToggleMute,
-  onReturnToBoot,
+  onReturnToBoot: _onReturnToBoot,
   dbStatus = "Connected"
 }: Props) {
   const [isFullscreen, setIsFullscreen] = useState(false);
