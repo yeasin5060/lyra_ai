@@ -287,3 +287,83 @@ export async function generateLiveAIReply(
   if (geminiRes) return geminiRes;
   return await tryAnthropic();
 }
+
+export interface LocalDbContact {
+  id: string;
+  name: string;
+  nameBangla: string;
+  phone: string;
+  relationship?: string;
+  avatarLetter?: string;
+  color?: string;
+  isFavorite?: boolean;
+  createdAt?: string;
+}
+
+function resolveRealDbPath(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), "apps/server/data/lyra_real_db.json"),
+    path.resolve(process.cwd(), "../server/data/lyra_real_db.json"),
+    path.resolve(process.cwd(), "../../apps/server/data/lyra_real_db.json"),
+    "D:\\VSCODE\\LYRA AI\\apps\\server\\data\\lyra_real_db.json"
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) return p;
+    } catch {}
+  }
+  return null;
+}
+
+export function getLocalDbContacts(): LocalDbContact[] {
+  const dbPath = resolveRealDbPath();
+  if (!dbPath) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(dbPath, "utf8")) as { contacts?: LocalDbContact[] };
+    return Array.isArray(parsed.contacts) ? parsed.contacts : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalDbContact(contact: Omit<LocalDbContact, "id">): LocalDbContact {
+  const created: LocalDbContact = {
+    id: `cnt-${Date.now()}`,
+    name: contact.name,
+    nameBangla: contact.nameBangla || contact.name,
+    phone: contact.phone,
+    relationship: contact.relationship || "Contact",
+    avatarLetter: contact.avatarLetter || (contact.nameBangla || contact.name).slice(0, 1).toUpperCase(),
+    color: contact.color || "#10B981",
+    isFavorite: contact.isFavorite ?? false,
+    createdAt: new Date().toISOString()
+  };
+
+  const dbPath = resolveRealDbPath();
+  if (!dbPath) return created;
+
+  try {
+    const parsed = JSON.parse(fs.readFileSync(dbPath, "utf8")) as Record<string, unknown>;
+    const existing = Array.isArray(parsed.contacts) ? (parsed.contacts as LocalDbContact[]) : [];
+    parsed.contacts = [created, ...existing];
+    fs.writeFileSync(dbPath, JSON.stringify(parsed, null, 2), "utf8");
+  } catch {
+    // Keep non-fatal return object
+  }
+  return created;
+}
+
+export function findLocalDbContact(target: string): LocalDbContact | undefined {
+  const clean = target.toLowerCase().trim();
+  if (!clean) return undefined;
+
+  const list = getLocalDbContacts();
+  const cleanDigits = clean.replace(/\D/g, "");
+  return list.find((c) => {
+    const nameMatch = c.name.toLowerCase().includes(clean);
+    const bnMatch = (c.nameBangla || "").toLowerCase().includes(clean);
+    const phoneMatch = cleanDigits.length >= 3 && c.phone.replace(/\D/g, "").includes(cleanDigits);
+    const relMatch = c.relationship?.toLowerCase().includes(clean);
+    return nameMatch || bnMatch || phoneMatch || relMatch;
+  });
+}

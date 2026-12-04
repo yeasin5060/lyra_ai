@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getLocalDbContacts, saveLocalDbContact } from "@/lib/ai/server-ai-config";
 
 const FALLBACK_CONTACTS = [
   {
@@ -86,23 +87,41 @@ export async function GET() {
     }
   } catch {}
 
-  return NextResponse.json({ success: true, data: FALLBACK_CONTACTS });
+  const realContacts = getLocalDbContacts();
+  return NextResponse.json({
+    success: true,
+    data: realContacts.length > 0 ? realContacts : FALLBACK_CONTACTS
+  });
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-    const res = await fetch(`${backendUrl}/api/device/contacts`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${backendUrl}/api/device/contacts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+      if (res.ok) {
+        const data = await res.json();
+        return NextResponse.json(data);
+      }
+    } catch {}
+
+    const saved = saveLocalDbContact({
+      name: String(body?.name || "Unknown"),
+      nameBangla: String(body?.nameBangla || body?.name || "Unknown"),
+      phone: String(body?.phone || ""),
+      relationship: body?.relationship ? String(body.relationship) : "Contact",
+      isFavorite: Boolean(body?.isFavorite)
     });
-    if (res.ok) {
-      const data = await res.json();
-      return NextResponse.json(data);
-    }
-    return NextResponse.json({ success: true, data: { id: `cnt-${Date.now()}`, ...body } });
+    return NextResponse.json({ success: true, data: saved });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message || "Failed" }, { status: 500 });
   }

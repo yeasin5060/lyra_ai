@@ -89,6 +89,7 @@ export default function LiveNewsReaderModal({
   useEffect(() => {
     if (articles && articles.length > 0) {
       setLiveArticles(articles);
+      setActiveArticleIndex(0);
     } else if (isOpen) {
       void handleLangChange(newsLang);
     }

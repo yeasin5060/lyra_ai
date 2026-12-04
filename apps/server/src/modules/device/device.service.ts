@@ -153,10 +153,12 @@ export class DeviceService {
     if (!clean) return undefined;
 
     const list = this.getContacts();
+    const cleanDigits = clean.replace(/\D/g, "");
     return list.find((c) => {
       const nameMatch = c.name.toLowerCase().includes(clean);
       const bnMatch = c.nameBangla.toLowerCase().includes(clean);
-      const phoneMatch = c.phone.replace(/\D/g, "").includes(clean.replace(/\D/g, ""));
+      const phoneMatch =
+        cleanDigits.length >= 3 && c.phone.replace(/\D/g, "").includes(cleanDigits);
       const relMatch = c.relationship?.toLowerCase().includes(clean);
       return nameMatch || bnMatch || phoneMatch || relMatch;
     });

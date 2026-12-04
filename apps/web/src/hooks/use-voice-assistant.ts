@@ -99,9 +99,26 @@ export function useVoiceAssistant() {
 
   const isSleepingRef = useRef(true);
   const isSpeakingRef = useRef(false);
+  const isMutedRef = useRef(false);
+  const preferredLangRef = useRef<"auto" | "bn" | "en">("auto");
   const lastWakeTimeRef = useRef(0);
   const hasProcessedRef = useRef(false);
+  const messagesRef = useRef<VoiceMessage[]>(messages);
   const processQueryRef = useRef<(text: string) => Promise<void>>(async () => { });
+  const wakeUpRef = useRef<(commandOrEvent?: string | unknown) => void>(() => { });
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
+
+  useEffect(() => {
+    preferredLangRef.current = preferredLang;
+    speechRecognizer.setLanguage(preferredLang);
+  }, [preferredLang]);
 
   useEffect(() => {
     isSleepingRef.current = isSleeping;
@@ -136,8 +153,22 @@ export function useVoiceAssistant() {
 
   const speakReply = useCallback(
     (text: string, lang: "bn" | "en", onComplete?: () => void) => {
-      if (isMuted) {
-        if (!isSleepingRef.current) setState("idle");
+      if (!text || !text.trim()) {
+        if (isSleepingRef.current) {
+          setState("sleeping");
+        } else {
+          setState("listening");
+        }
+        onComplete?.();
+        return;
+      }
+
+      if (isMutedRef.current) {
+        if (isSleepingRef.current) {
+          setState("sleeping");
+        } else {
+          setState("listening");
+        }
         onComplete?.();
         return;
       }
@@ -181,7 +212,7 @@ export function useVoiceAssistant() {
         }
       });
     },
-    [isMuted]
+    []
   );
 
   const goToSleep = useCallback(() => {
@@ -254,14 +285,21 @@ export function useVoiceAssistant() {
       setErrorMessage(null);
       setState("processing");
       const localLangDetection = detectLanguage(query);
+      const activePreferred = preferredLangRef.current;
       const chosenLang =
-        preferredLang === "auto"
+        activePreferred === "auto"
           ? localLangDetection.language === "bn"
             ? "bn"
             : "en"
-          : preferredLang;
+          : activePreferred;
 
       setDetectedLang(localLangDetection.language);
+
+      // Conversational memory for multi-turn ChatGPT / Claude-style reasoning
+      const conversationHistory = messagesRef.current.slice(-10).map((m) => ({
+        role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
+        content: m.text
+      }));
 
       // Add user message
       const userMsg: VoiceMessage = {
@@ -272,12 +310,6 @@ export function useVoiceAssistant() {
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       };
       setMessages((prev) => [...prev, userMsg]);
-
-      // Conversational memory for multi-turn ChatGPT / Claude-style reasoning
-      const conversationHistory = messages.slice(-10).map((m) => ({
-        role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
-        content: m.text
-      }));
 
       try {
         // First try relative Next.js route /api/voice/process, fallback to external backend if needed
@@ -508,15 +540,24 @@ export function useVoiceAssistant() {
       setMessages((prev) => [...prev, lyraMsg]);
       speakReply(reply, chosenLang);
     },
-    [preferredLang, speakReply, goToSleep, wakeUp, messages]
+    [speakReply, goToSleep, wakeUp]
   );
 
   useEffect(() => {
     processQueryRef.current = processQuery;
   }, [processQuery]);
 
-  // Auto Voice Start Function with getUserMedia permission
+  useEffect(() => {
+    wakeUpRef.current = wakeUp;
+  }, [wakeUp]);
+
+  // Auto Voice Start Function with getUserMedia permission (idempotent across renders)
   const enableAutoVoice = useCallback(async () => {
+    if (speechRecognizer.getStatus()) {
+      setState(isSleepingRef.current ? "sleeping" : "listening");
+      return;
+    }
+
     const granted = await speechRecognizer.requestMicPermission();
     setMicPermissionGranted(granted);
     if (!granted) {
@@ -528,7 +569,7 @@ export function useVoiceAssistant() {
     setErrorMessage(null);
     setState(isSleepingRef.current ? "sleeping" : "listening");
 
-    speechRecognizer.setLanguage(preferredLang);
+    speechRecognizer.setLanguage(preferredLangRef.current);
     speechRecognizer.start(
       {
         onStart: () => {
@@ -547,7 +588,7 @@ export function useVoiceAssistant() {
             if (wakeMatch) {
               setTranscript(text);
               speechRecognizer.pauseTemporarily();
-              wakeUp(wakeMatch.commandAfterWake);
+              wakeUpRef.current(wakeMatch.commandAfterWake);
             }
           }
         },
@@ -564,33 +605,31 @@ export function useVoiceAssistant() {
           if (isSleepingRef.current) {
             const wakeMatch = isWakePattern(finalTranscript);
             if (wakeMatch) {
-              wakeUp(wakeMatch.commandAfterWake);
+              wakeUpRef.current(wakeMatch.commandAfterWake);
             }
             return;
           }
 
           if (finalTranscript && finalTranscript.trim()) {
             hasProcessedRef.current = true;
-            void processQuery(finalTranscript);
+            void processQueryRef.current(finalTranscript);
           }
         }
       },
       true // Auto continuous loop
     );
-  }, [preferredLang, processQuery, wakeUp]);
+  }, []);
 
-  // Initialize auto voice once on load
-  const isMountedRef = useRef(false);
+  // Initialize auto voice once on mount and stop cleanly only on unmount
+  const enableAutoVoiceRef = useRef(enableAutoVoice);
+  enableAutoVoiceRef.current = enableAutoVoice;
   useEffect(() => {
-    if (!isMountedRef.current) {
-      isMountedRef.current = true;
-      void enableAutoVoice();
-    }
+    void enableAutoVoiceRef.current();
 
     return () => {
       speechRecognizer.stop();
     };
-  }, [enableAutoVoice]);
+  }, []);
 
   const stopSpeaking = useCallback(() => {
     softVoiceSynthesizer.stop();

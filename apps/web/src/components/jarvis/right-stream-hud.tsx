@@ -202,7 +202,7 @@ export default function RightStreamHud({
           <div className="flex items-center justify-between text-gray-300 mb-1">
             <span className="text-[10px] text-gray-300 font-bold flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              Claude 3.5 Sonnet
+              Gemini 3.5 / Claude 4.6
             </span>
             <span className="text-emerald-400 font-extrabold text-[11px]">
               {stats.claude.percentage}% • {stats.claude.latency}
@@ -228,7 +228,7 @@ export default function RightStreamHud({
           <div className="flex items-center justify-between text-gray-300 mb-1">
             <span className="text-[10px] text-gray-300 font-bold flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-lime-400 animate-pulse" />
-              ElevenLabs Neural Voice
+              Gemini Studio Voice (Aoede)
             </span>
             <span className="text-lime-400 font-extrabold text-[11px]">
               {stats.voice.percentage}% • {stats.voice.latency}

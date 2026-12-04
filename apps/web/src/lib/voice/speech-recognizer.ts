@@ -89,6 +89,7 @@ export class SpeechRecognizer {
     };
 
     this.recognition.onresult = (event: any) => {
+      if (this.isPaused) return;
       let interim = "";
       let final = "";
 
@@ -101,7 +102,7 @@ export class SpeechRecognizer {
         }
       }
 
-      const text = (final || interim).trim();
+      const text = `${final} ${interim}`.replace(/\s+/g, " ").trim();
       if (text) {
         this.currentTranscript = text;
         this.callbacks.onResult?.(text, Boolean(final));
@@ -109,7 +110,7 @@ export class SpeechRecognizer {
         // Auto debounce silence: 1.2s after silence, trigger end of sentence
         if (this.silenceTimer) clearTimeout(this.silenceTimer);
         this.silenceTimer = setTimeout(() => {
-          if (this.currentTranscript) {
+          if (this.currentTranscript && !this.isPaused) {
             const captured = this.currentTranscript;
             this.currentTranscript = "";
             this.callbacks.onEnd?.(captured);

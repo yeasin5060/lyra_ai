@@ -32,11 +32,6 @@ export default function Home() {
     enableAutoVoice
   } = useVoiceAssistant();
 
-  // Auto-enable voice on mount
-  useEffect(() => {
-    enableAutoVoice();
-  }, [enableAutoVoice]);
-
   // Check health and database status
   useEffect(() => {
     const controller = new AbortController();
