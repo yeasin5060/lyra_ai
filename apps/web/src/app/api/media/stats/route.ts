@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getLocalDbStats } from "@/lib/ai/server-ai-config";
 
 export async function GET() {
   const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -19,15 +20,17 @@ export async function GET() {
     // Fallback
   }
 
+  const dbStats = getLocalDbStats();
+
   return NextResponse.json({
     success: true,
     data: {
-      inboxCount: 26,
-      unreadCount: 72,
-      newChatsCount: 34,
+      inboxCount: dbStats.inboxCount,
+      unreadCount: dbStats.unreadCount,
+      newChatsCount: dbStats.newChatsCount,
       claude: {
         status: "Active",
-        latency: "১.১s",
+        latency: "০.৪s",
         memory: "২২%",
         rps: "১২ রিক/মি",
         percentage: 37

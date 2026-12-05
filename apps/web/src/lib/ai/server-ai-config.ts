@@ -367,3 +367,51 @@ export function findLocalDbContact(target: string): LocalDbContact | undefined {
     return nameMatch || bnMatch || phoneMatch || relMatch;
   });
 }
+
+export interface LocalDbMessage {
+  id: string;
+  platform: string;
+  platformName: string;
+  senderName: string;
+  senderRole?: string;
+  messageText: string;
+  timeAgo: string;
+  timeShort?: string;
+  priority: "high" | "normal";
+  read: boolean;
+  createdAt?: string;
+}
+
+export function getLocalDbMessages(platform?: string): LocalDbMessage[] {
+  const dbPath = resolveRealDbPath();
+  if (!dbPath) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(dbPath, "utf8")) as { messages?: LocalDbMessage[] };
+    const list = Array.isArray(parsed.messages) ? parsed.messages : [];
+    return platform ? list.filter((m) => m.platform === platform) : list;
+  } catch {
+    return [];
+  }
+}
+
+export function getLocalDbStats(): {
+  inboxCount: number;
+  unreadCount: number;
+  newChatsCount: number;
+} {
+  const messages = getLocalDbMessages();
+  const unreadCount = messages.filter((m) => !m.read).length;
+  const dbPath = resolveRealDbPath();
+  let conversationsCount = 0;
+  if (dbPath) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(dbPath, "utf8")) as { conversations?: unknown[] };
+      conversationsCount = Array.isArray(parsed.conversations) ? parsed.conversations.length : 0;
+    } catch {}
+  }
+  return {
+    inboxCount: messages.length,
+    unreadCount,
+    newChatsCount: unreadCount + conversationsCount
+  };
+}

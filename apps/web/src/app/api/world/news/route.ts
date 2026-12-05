@@ -63,7 +63,22 @@ export async function GET(req: NextRequest) {
             const pubDateMatch = /<pubDate>([\s\S]*?)<\/pubDate>/.exec(itemContent);
 
             if (titleMatch && titleMatch[1]) {
-              const cleanTitle = titleMatch[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim();
+              const cleanTitle = titleMatch[1]
+                .replace(/<!\[CDATA\[|\]\]>/g, "")
+                .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
+                  const code = parseInt(hex, 16);
+                  return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+                })
+                .replace(/&#(\d+);/g, (_m, dec) => {
+                  const code = parseInt(dec, 10);
+                  return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+                })
+                .replace(/&amp;/g, "&")
+                .replace(/&quot;/g, '"')
+                .replace(/&apos;|&#039;/g, "'")
+                .replace(/&rsquo;|&lsquo;/g, "'")
+                .replace(/&rdquo;|&ldquo;/g, '"')
+                .trim();
               const link = linkMatch ? linkMatch[1]!.replace(/<!\[CDATA\[|\]\]>/g, "").trim() : "https://www.prothomalo.com";
               const date = pubDateMatch ? pubDateMatch[1]!.trim() : new Date().toLocaleTimeString();
 

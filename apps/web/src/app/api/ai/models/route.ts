@@ -51,7 +51,8 @@ export async function POST(req: NextRequest) {
         await fetch(`${backendUrl}/api/ai/model`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model })
+          body: JSON.stringify({ model }),
+          signal: AbortSignal.timeout(3500)
         }).catch(() => {});
       } catch {}
 

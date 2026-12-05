@@ -312,6 +312,29 @@ export class WorldIntelligenceService {
     };
   }
 
+  private decodeXmlEntities(text: string): string {
+    return text
+      .replace(/<!\[CDATA\[|\]\]>/g, "")
+      .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => {
+        const code = parseInt(hex, 16);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+      })
+      .replace(/&#(\d+);/g, (_m, dec) => {
+        const code = parseInt(dec, 10);
+        return Number.isFinite(code) ? String.fromCodePoint(code) : "";
+      })
+      .replace(/&amp;/g, "&")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;|&#039;/g, "'")
+      .replace(/&rsquo;|&lsquo;/g, "'")
+      .replace(/&rdquo;|&ldquo;/g, '"')
+      .replace(/&mdash;/g, "—")
+      .replace(/&ndash;/g, "–")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .trim();
+  }
+
   /**
    * Simple regex RSS parser for Google News / Prothom Alo XML feeds.
    */
@@ -329,7 +352,7 @@ export class WorldIntelligenceService {
       const sourceMatch = /<source[^>]*>([\s\S]*?)<\/source>/.exec(itemContent);
 
       if (titleMatch && titleMatch[1]) {
-        let cleanTitle = titleMatch[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim();
+        let cleanTitle = this.decodeXmlEntities(titleMatch[1]);
         // Remove trailing source if present e.g. "Headline - Prothom Alo"
         const dashIdx = cleanTitle.lastIndexOf(" - ");
         let source = "Google News BD";
@@ -337,7 +360,7 @@ export class WorldIntelligenceService {
           source = cleanTitle.substring(dashIdx + 3).trim();
           cleanTitle = cleanTitle.substring(0, dashIdx).trim();
         } else if (sourceMatch && sourceMatch[1]) {
-          source = sourceMatch[1].replace(/<!\[CDATA\[|\]\]>/g, "").trim();
+          source = this.decodeXmlEntities(sourceMatch[1]);
         }
 
         const link = linkMatch ? linkMatch[1]!.replace(/<!\[CDATA\[|\]\]>/g, "").trim() : "https://news.google.com";

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getLocalDbMessages } from "@/lib/ai/server-ai-config";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -26,7 +27,15 @@ export async function GET(req: NextRequest) {
     // Fallback if express backend is restarting or offline
   }
 
-  // Synced real fallback messages
+  const dbMessages = getLocalDbMessages(platform || undefined);
+  if (dbMessages.length > 0) {
+    return NextResponse.json({
+      success: true,
+      data: dbMessages
+    });
+  }
+
+  // Synced real fallback messages if DB file is unavailable
   const FALLBACK_MESSAGES = [
     {
       id: "fb-rai-1",

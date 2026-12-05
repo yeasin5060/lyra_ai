@@ -121,6 +121,7 @@ export default function LyraVisionHud({
 
   useEffect(() => {
     if (isOpen) {
+      setVisionMode(initialMode);
       void startCamera();
       cyberAudio.playWakeChime();
     } else {
@@ -129,7 +130,7 @@ export default function LyraVisionHud({
     return () => {
       stopCamera();
     };
-  }, [isOpen, startCamera, stopCamera]);
+  }, [isOpen, initialMode, startCamera, stopCamera]);
 
   // Capture current video frame and send to Vision Intelligence
   const captureAndAnalyze = async (modeToUse: "auto" | "brother" | "face" = visionMode) => {
