@@ -360,10 +360,17 @@ export function findLocalDbContact(target: string): LocalDbContact | undefined {
   const list = getLocalDbContacts();
   const cleanDigits = clean.replace(/\D/g, "");
   return list.find((c) => {
-    const nameMatch = c.name.toLowerCase().includes(clean);
-    const bnMatch = (c.nameBangla || "").toLowerCase().includes(clean);
+    const nameLower = c.name.toLowerCase();
+    const bnLower = (c.nameBangla || "").toLowerCase();
+    const nameMatch =
+      nameLower.includes(clean) || (nameLower.length >= 2 && clean.includes(nameLower));
+    const bnMatch =
+      Boolean(bnLower) && (bnLower.includes(clean) || (bnLower.length >= 2 && clean.includes(bnLower)));
     const phoneMatch = cleanDigits.length >= 3 && c.phone.replace(/\D/g, "").includes(cleanDigits);
-    const relMatch = c.relationship?.toLowerCase().includes(clean);
+    const relLower = c.relationship?.toLowerCase() || "";
+    const relMatch =
+      Boolean(relLower) &&
+      (relLower.includes(clean) || (relLower.length >= 3 && clean.includes(relLower)));
     return nameMatch || bnMatch || phoneMatch || relMatch;
   });
 }

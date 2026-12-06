@@ -508,7 +508,7 @@ export class VoiceService {
       clean.includes("headline") ||
       clean.includes("পত্রিকা") ||
       clean.includes("আপডেট দাও") ||
-      clean.includes("কী অবস্থা")
+      clean.includes("বাংলাদেশের কী অবস্থা")
     ) {
       actionType = "news";
       const newsResult = await worldIntelligenceService.getProthomAloNews(lang);
@@ -569,7 +569,7 @@ export class VoiceService {
     else if (
       clean.includes("facebook") ||
       clean.includes("ফেসবুক") ||
-      clean.includes("fb") ||
+      /\bfb\b/.test(clean) ||
       clean.includes("messenger") ||
       clean.includes("মেসেঞ্জার") ||
       clean.includes("linkedin") ||
@@ -642,7 +642,10 @@ export class VoiceService {
     ) {
       actionType = "call";
       const targetQuery = clean
-        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|dial|call/gi, "")
+        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
+        .replace(/\s+কে(?=\s|$)/g, " ")
+        .replace(/কে$/g, "")
+        .replace(/\s+/g, " ")
         .trim();
 
       const callSession = await deviceService.initiateCall(targetQuery || "ভাবি");

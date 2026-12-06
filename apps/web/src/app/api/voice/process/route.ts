@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeEvaluateMath } from "@/lib/security/safe-eval";
-import { generateLiveAIReply } from "@/lib/ai/server-ai-config";
+import {
+  findLocalDbContact,
+  generateLiveAIReply,
+  getLocalDbMessages
+} from "@/lib/ai/server-ai-config";
 
 export async function POST(req: NextRequest) {
   try {
@@ -240,9 +244,12 @@ export async function POST(req: NextRequest) {
       clean.includes("linkedin") ||
       clean.includes("লিঙ্কডইন")
     ) {
+      const dbMsgs = getLocalDbMessages();
+      const topSenders = Array.from(new Set(dbMsgs.map((m) => m.senderName))).slice(0, 3);
+      const sendersSummary = topSenders.length > 0 ? topSenders.join(", ") : "তানভীর আহমেদ ও নাফিসা রহমান";
       reply = isBengali
-        ? "জি ইয়াসিন স্যার, আপনার ফেসবুক মেসেঞ্জারে ৩টি এবং লিঙ্কডইনে ৩টি নতুন বার্তা রয়েছে। তানভীর আহমেদ, নাফিসা রহমান ও সিলিকন ভ্যালির ডেভিড স্টার্লিং যোগাযোগ করেছেন।"
-        : "Sir, you have incoming messages on Facebook Messenger and LinkedIn from Tanvir Ahmed, Nafisa Rahman, and David Sterling.";
+        ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত ইনবক্সে মোট ${dbMsgs.length}টি বার্তা রয়েছে। ${sendersSummary} যোগাযোগ করেছেন।`
+        : `Sir, you have ${dbMsgs.length} messages in your connected inbox from ${topSenders.join(", ") || "your contacts"}.`;
     }
     // 7.5. Mobile Phone Call to Contact or Number
     else if (
@@ -259,29 +266,39 @@ export async function POST(req: NextRequest) {
         clean.includes("dial") ||
         clean.includes("secure link"))
     ) {
-      let targetName = "ভাবি";
-      let targetPhone = "+8801700000000";
+      const cleanedTarget = clean
+        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
+        .replace(/\s+কে(?=\s|$)/g, " ")
+        .replace(/কে$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
 
-      if (clean.includes("তানভীর") || clean.includes("tanvir")) {
-        targetName = "তানভীর আহমেদ";
-        targetPhone = "+8801812345678";
-      } else if (clean.includes("মা") || clean.includes("mom")) {
-        targetName = "মা";
-        targetPhone = "+8801711223344";
-      } else if (clean.includes("বাবা") || clean.includes("father")) {
-        targetName = "বাবা";
-        targetPhone = "+8801711998877";
-      } else if (clean.includes("নাফিসা") || clean.includes("nafisa")) {
-        targetName = "নাফিসা রহমান";
-        targetPhone = "+8801912345678";
-      } else if (clean.includes("ছোট ভাই") || clean.includes("brother")) {
-        targetName = "ছোট ভাই";
-        targetPhone = "+8801755667788";
-      } else {
-        const numMatch = text.match(/(?:\+?880|0)1[3-9]\d{8}/);
-        if (numMatch) {
-          targetName = "অজ্ঞাত নাম্বার";
-          targetPhone = numMatch[0];
+      const dbMatch = findLocalDbContact(cleanedTarget || clean);
+      let targetName = dbMatch ? dbMatch.nameBangla || dbMatch.name : "ভাবি";
+      let targetPhone = dbMatch ? dbMatch.phone : "+8801700000000";
+
+      if (!dbMatch) {
+        if (clean.includes("তানভীর") || clean.includes("tanvir")) {
+          targetName = "তানভীর আহমেদ";
+          targetPhone = "+8801812345678";
+        } else if (clean.includes("মা") || clean.includes("mom")) {
+          targetName = "মা";
+          targetPhone = "+8801711223344";
+        } else if (clean.includes("বাবা") || clean.includes("father")) {
+          targetName = "বাবা";
+          targetPhone = "+8801711998877";
+        } else if (clean.includes("নাফিসা") || clean.includes("nafisa")) {
+          targetName = "নাফিসা রহমান";
+          targetPhone = "+8801912345678";
+        } else if (clean.includes("ছোট ভাই") || clean.includes("brother")) {
+          targetName = "ছোট ভাই";
+          targetPhone = "+8801755667788";
+        } else {
+          const numMatch = text.match(/(?:\+?880|0)1[3-9]\d{8}/);
+          if (numMatch) {
+            targetName = "অজ্ঞাত নাম্বার";
+            targetPhone = numMatch[0];
+          }
         }
       }
 

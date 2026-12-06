@@ -154,7 +154,6 @@ export default function LyraVisionHud({
     }
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
       const prompt =
         modeToUse === "brother"
           ? "সামনে আমার ছোট ভাই এসেছে, ওকে চিনতে পারো?"
@@ -162,7 +161,7 @@ export default function LyraVisionHud({
           ? "আমাকে চিনতে পারছো?"
           : "ক্যামেরা ফ্রেম স্ক্যান করো";
 
-      const res = await fetch(`${apiUrl}/api/vision/scan`, {
+      const res = await fetch("/api/vision/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

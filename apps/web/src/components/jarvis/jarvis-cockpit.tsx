@@ -199,7 +199,11 @@ export default function JarvisCockpit({
         clean.includes("secure link"))
     ) {
       const targetQuery = clean
-        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|dial|call/gi, "")
+        .replace(/^(?:(?:hey|hi|hello|হে|হেই|হাই|হ্যালো)\s+)?(?:lyra|লায়রা|লায়রা)[,!?:।\s]*/gi, "")
+        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
+        .replace(/\s+কে(?=\s|$)/g, " ")
+        .replace(/কে$/g, "")
+        .replace(/\s+/g, " ")
         .trim();
 
       fetch("/api/device/call", {
