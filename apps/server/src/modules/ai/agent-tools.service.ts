@@ -305,10 +305,11 @@ export class AgentToolsService {
       };
     }
 
+    const pythonExpr = check.sanitized.replace(/\^/g, "**");
     const script = `
 import math
 try:
-    res = ${check.sanitized}
+    res = ${pythonExpr}
     print(res)
 except Exception as e:
     print(f"Error: {e}")

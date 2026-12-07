@@ -36,7 +36,7 @@ export default function LeftCoreHud({
   onOpenSocial
 }: Props) {
   const [activeTab, setActiveTab] = useState<"social" | "media" | "tv">("tv");
-  const [activeModel, setActiveModel] = useState<"claude" | "gemini">("claude");
+  const [activeModel, setActiveModel] = useState<"claude" | "gemini">("gemini");
   const [events, setEvents] = useState<EventLog[]>([]);
   const [tick, setTick] = useState(0);
   const [mounted, setMounted] = useState(false);
@@ -48,7 +48,7 @@ export default function LeftCoreHud({
     fetch("/api/ai/models", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: nextModel === "claude" ? "claude-3-5-sonnet" : "gemini-2.0-flash" })
+      body: JSON.stringify({ model: nextModel === "claude" ? "claude-sonnet-4-6" : "gemini-3.5-flash-lite" })
     }).catch(() => {});
   };
 
@@ -57,6 +57,16 @@ export default function LeftCoreHud({
     const interval = setInterval(() => {
       setTick((t) => (t + 1) % 1000);
     }, 140);
+
+    // Sync active model indicator
+    fetch("/api/ai/models")
+      .then((res) => res.json())
+      .then((resData) => {
+        const modelId = String(resData?.data?.activeModel || "");
+        if (modelId.startsWith("claude")) setActiveModel("claude");
+        else if (modelId.startsWith("gemini")) setActiveModel("gemini");
+      })
+      .catch(() => {});
 
     // Fetch live real server event log
     fetch("/api/media/events")
@@ -200,7 +210,7 @@ export default function LeftCoreHud({
         <div className="flex items-center justify-between rounded-xl bg-emerald-950/40 border border-emerald-500/25 px-2.5 py-1.5 mb-3 font-mono text-[10px]">
           <span className="text-gray-300 flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            AI: {activeModel === "claude" ? "Claude 3.5 Sonnet" : "Gemini 2.0 Flash"}
+            AI: {activeModel === "claude" ? "Claude Sonnet 4.6" : "Gemini 3.5 Flash"}
           </span>
           <button
             type="button"

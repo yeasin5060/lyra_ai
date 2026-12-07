@@ -14,6 +14,19 @@ Rules:
 4. For voice queries, keep answers concise, clear, and conversational (1-3 sentences unless detailed code or explanation is requested).`;
 
 let cachedKeys: ResolvedServerKeys | null = null;
+let activeWebModel = "gemini-3.5-flash-lite";
+
+export function getActiveWebModel(): string {
+  return activeWebModel;
+}
+
+export function setActiveWebModel(modelId: string): string {
+  const clean = modelId.trim();
+  if (clean) {
+    activeWebModel = clean;
+  }
+  return activeWebModel;
+}
 
 function parseEnvKey(content: string, keyName: string): string {
   const match = content.match(new RegExp(`^${keyName}=(.*)$`, "m"));

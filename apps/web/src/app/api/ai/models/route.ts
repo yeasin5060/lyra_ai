@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-
-// In-memory active model for the frontend session
-let activeAIModel = "gemini-3.5-flash-lite";
+import { getActiveWebModel, setActiveWebModel } from "@/lib/ai/server-ai-config";
 
 export async function GET() {
   return NextResponse.json({
     success: true,
     data: {
-      activeModel: activeAIModel,
+      activeModel: getActiveWebModel(),
       models: [
         {
           id: "gemini-3.5-flash-lite",
@@ -43,7 +41,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const model = body?.model;
     if (model && typeof model === "string") {
-      activeAIModel = model;
+      const updated = setActiveWebModel(model);
 
       // Also notify backend server if reachable
       try {
@@ -51,14 +49,14 @@ export async function POST(req: NextRequest) {
         await fetch(`${backendUrl}/api/ai/model`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model }),
+          body: JSON.stringify({ model: updated }),
           signal: AbortSignal.timeout(3500)
         }).catch(() => {});
       } catch {}
 
       return NextResponse.json({
         success: true,
-        data: { activeModel: activeAIModel }
+        data: { activeModel: updated }
       });
     }
 

@@ -275,6 +275,7 @@ const REAL_SEED_MESSAGES: StoredMessage[] = [
 
 export class DatabaseStoreService {
   private localStorePath: string;
+  private persistQueue: Promise<void> = Promise.resolve();
   private inMemoryCache: {
     messages: StoredMessage[];
     contacts: StoredContact[];
@@ -331,10 +332,14 @@ export class DatabaseStoreService {
   }
 
   private async persistLocalFile(): Promise<void> {
-    try {
-      await fs.mkdir(path.dirname(this.localStorePath), { recursive: true });
-      await fs.writeFile(this.localStorePath, JSON.stringify(this.inMemoryCache, null, 2), "utf-8");
-    } catch { }
+    const snapshot = JSON.stringify(this.inMemoryCache, null, 2);
+    this.persistQueue = this.persistQueue
+      .then(async () => {
+        await fs.mkdir(path.dirname(this.localStorePath), { recursive: true });
+        await fs.writeFile(this.localStorePath, snapshot, "utf-8");
+      })
+      .catch(() => {});
+    await this.persistQueue;
   }
 
   private async syncToMongo(): Promise<void> {

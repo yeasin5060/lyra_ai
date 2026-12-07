@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeEvaluateMath } from "@/lib/security/safe-eval";
-import { generateLiveAIReply } from "@/lib/ai/server-ai-config";
+import { generateLiveAIReply, getActiveWebModel } from "@/lib/ai/server-ai-config";
 
 export async function POST(req: NextRequest) {
   try {
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     }
     // 2. Real Live AI Reply via Gemini / Anthropic keys
     else {
-      const liveAi = await generateLiveAIReply(safeMessage, body?.history || [], model || "gemini-3.5-flash-lite");
+      const liveAi = await generateLiveAIReply(safeMessage, body?.history || [], model || getActiveWebModel());
       if (liveAi?.reply) {
         return NextResponse.json({
           success: true,

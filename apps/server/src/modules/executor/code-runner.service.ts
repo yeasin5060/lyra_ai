@@ -172,7 +172,8 @@ export class CodeRunnerService {
     if (!check.valid) {
       return check.reason || "Invalid math expression.";
     }
-    const script = `import math\ntry:\n    res = ${check.sanitized}\n    print(res)\nexcept Exception as e:\n    print(f"Error: {e}")`;
+    const pythonExpr = check.sanitized.replace(/\^/g, "**");
+    const script = `import math\ntry:\n    res = ${pythonExpr}\n    print(res)\nexcept Exception as e:\n    print(f"Error: {e}")`;
     const result = await this.executePython(script, 4000);
     return result.stdout || result.stderr || "No output";
   }

@@ -3,6 +3,7 @@ import { safeEvaluateMath } from "@/lib/security/safe-eval";
 import {
   findLocalDbContact,
   generateLiveAIReply,
+  getActiveWebModel,
   getLocalDbMessages
 } from "@/lib/ai/server-ai-config";
 
@@ -316,7 +317,7 @@ export async function POST(req: NextRequest) {
     }
     // 8. Live AI Reasoning via Gemini / Claude -> Wikipedia fallback
     else {
-      const liveAi = await generateLiveAIReply(effectiveText, body?.history || []);
+      const liveAi = await generateLiveAIReply(effectiveText, body?.history || [], getActiveWebModel());
       if (liveAi?.reply) {
         reply = liveAi.reply;
         actionPayload = {

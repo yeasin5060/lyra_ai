@@ -165,7 +165,7 @@ export function validateMathExpression(expr: string): { valid: boolean; sanitize
 
   // Strip allowed math.* function identifiers temporarily to validate remaining characters
   const withoutSafeFuncs = trimmed.replace(/\bmath\.(?:sin|cos|tan|sqrt|pow|log|log10|exp|floor|ceil|fabs|pi|e)\b/g, "");
-  if (/[^0-9+\-*/%().\s]/.test(withoutSafeFuncs)) {
+  if (/[^0-9+\-*/%().\^\s]/.test(withoutSafeFuncs)) {
     return {
       valid: false,
       sanitized: "",
