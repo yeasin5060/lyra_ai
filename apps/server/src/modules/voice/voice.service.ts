@@ -7,7 +7,7 @@ import { worldIntelligenceService } from "../world/world.service.js";
 import { visionIntelligenceService } from "../vision/vision.service.js";
 import { llmService } from "../ai/llm.service.js";
 import { codeRunnerService } from "../executor/code-runner.service.js";
-import { deviceService } from "../device/device.service.js";
+import { deviceService, extractPhoneNumberFromSpeech } from "../device/device.service.js";
 import { chromeReaderService } from "../browser/chrome-reader.service.js";
 import { env } from "../../config/env.js";
 import { dbStoreService } from "../database/db-store.service.js";
@@ -577,6 +577,7 @@ export class VoiceService {
       clean.includes("লিংকডইন") ||
       clean.includes("whatsapp") ||
       clean.includes("হোয়াটসঅ্যাপ") ||
+      clean.includes("হোয়াটস্যাপ") ||
       clean.includes("gmail") ||
       clean.includes("জিমেইল") ||
       clean.includes("মেসেজ") ||
@@ -589,12 +590,13 @@ export class VoiceService {
       clean.includes("inmail")
     ) {
       actionType = "social";
-      const mediaReply = mediaPlatformService.queryPlatformInfo(clean, lang);
-      reply =
-        mediaReply ||
-        (lang === "bn"
-          ? "জি ইয়াসিন স্যার, আপনার ফেসবুক মেসেঞ্জার (yeasin.munshi.980) এবং লিঙ্কডইন (yeasin-munshi-aa7467288) সফলভাবে সংযুক্ত রয়েছে। ৬টি নতুন বার্তা পাওয়া গেছে। তানভীর আহমেদ, নাফিসা রহমান ও ডেভিড স্টার্লিং মেসেজ দিয়েছেন।"
-          : "Sir, your Facebook Messenger (@yeasin.munshi.980) and LinkedIn account are connected with 6 incoming messages from Tanvir Ahmed, Nafisa Rahman, and David Sterling.");
+      if (clean.includes("সিঙ্ক") || clean.includes("sync")) {
+        const syncRes = await deviceService.syncNotificationsFromAdb();
+        reply = syncRes.message;
+        actionPayload = syncRes;
+      } else {
+        reply = await mediaPlatformService.queryPlatformInfoAsync(clean, lang);
+      }
     }
     // 7. Multimodal Optical Vision & Face/Person Recognition (like Zara AI with Brother recognition)
     else if (
@@ -631,8 +633,10 @@ export class VoiceService {
       !clean.includes("মেসেঞ্জার") &&
       (clean.includes("call") ||
         clean.includes("কল দাও") ||
+        clean.includes("কল দেও") ||
         clean.includes("কল করো") ||
         clean.includes("ফোন দাও") ||
+        clean.includes("ফোন দেও") ||
         clean.includes("ফোন করো") ||
         clean.includes("ফোন লাগাও") ||
         clean.includes("ডায়াল") ||
@@ -640,20 +644,29 @@ export class VoiceService {
         clean.includes("secure link") ||
         clean.includes("সিকিউর লিংক"))
     ) {
-      actionType = "call";
-      const targetQuery = clean
-        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
+      const spokenPhone = extractPhoneNumberFromSpeech(effectiveText);
+      const cleanedTarget = clean
+        .replace(/মোবাইলে|মোবাইল দিয়ে|এই নাম্বারে|নাম্বারে|নম্বরে|কল দেও|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
         .replace(/\s+কে(?=\s|$)/g, " ")
         .replace(/কে$/g, "")
         .replace(/\s+/g, " ")
         .trim();
 
-      const callSession = await deviceService.initiateCall(targetQuery || "ভাবি");
-      actionPayload = callSession;
-      reply =
-        lang === "bn"
-          ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত মোবাইল দিয়ে ${callSession.contactName} (${callSession.phoneNumber}) নাম্বারে কল দেওয়া হচ্ছে...`
-          : `Yes Yeasin Sir, dialing ${callSession.contactName} (${callSession.phoneNumber}) on your connected mobile phone...`;
+      try {
+        const callSession = await deviceService.initiateCall(spokenPhone || cleanedTarget || effectiveText);
+        actionType = "call";
+        actionPayload = callSession;
+        reply =
+          lang === "bn"
+            ? callSession.message
+            : `Yes Yeasin Sir, dialing ${callSession.contactName} (${callSession.phoneNumber}) on your connected mobile phone...`;
+      } catch (err: any) {
+        actionType = "general";
+        reply =
+          lang === "bn"
+            ? err?.message || "দুঃখিত ইয়াসিন স্যার, সঠিক কন্টাক্ট নাম বা ফোন নাম্বারটি বলুন।"
+            : "Sorry Yeasin Sir, please specify a valid saved contact name or phone number.";
+      }
     }
     // 8.5 Real-time Python Code Execution & Math Calculation Tool
     else if (

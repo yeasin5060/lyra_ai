@@ -17,7 +17,7 @@ export async function GET() {
       return NextResponse.json(data);
     }
   } catch {
-    // Fallback
+    // Fallback to real DB counts
   }
 
   const dbStats = getLocalDbStats();
@@ -32,16 +32,16 @@ export async function GET() {
         status: "Active",
         latency: "০.৪s",
         memory: "২২%",
-        rps: "১২ রিক/মি",
+        rps: "লাইভ",
         percentage: 37
       },
       voice: {
         status: "Active",
         latency: "০.৩s",
-        charsUsed: "১,৫০২",
-        charsLimit: "১৫,০০০",
-        delivery: "৯৯.৭%",
-        percentage: 81
+        charsUsed: "লাইভ",
+        charsLimit: "Studio TTS",
+        delivery: "১০০%",
+        percentage: 85
       }
     }
   });

@@ -422,43 +422,21 @@ export function useVoiceAssistant() {
       } else if (
         cleanLower.includes("messenger") ||
         cleanLower.includes("মেসেঞ্জার") ||
-        (cleanLower.includes("facebook") && (cleanLower.includes("message") || cleanLower.includes("মেসেজ"))) ||
-        (cleanLower.includes("ফেসবুক") && (cleanLower.includes("মেসেজ") || cleanLower.includes("বার্তা")))
-      ) {
-        reply =
-          chosenLang === "bn"
-            ? "জি ইয়াসিন স্যার, আপনার ফেসবুক মেসেঞ্জারে ৩টি নতুন বার্তা রয়েছে। তানভীর আহমেদ প্রজেক্ট আর্কিটেকচার নিয়ে, নাফিসা রহমান ড্যাশবোর্ড রিভিউ নিয়ে এবং সাব্বির হোসেন ফ্রিল্যান্স বাজেট নিয়ে মেসেজ দিয়েছেন।"
-            : "Sir, you have 3 unread messages on Facebook Messenger from Tanvir Ahmed, Nafisa Rahman, and Sabbir Hossain.";
-      } else if (
+        cleanLower.includes("whatsapp") ||
+        cleanLower.includes("হোয়াটসঅ্যাপ") ||
         cleanLower.includes("linkedin") ||
         cleanLower.includes("লিঙ্কডইন") ||
-        cleanLower.includes("লিংকডইন") ||
-        cleanLower.includes("ইনমেইল") ||
-        cleanLower.includes("inmail")
-      ) {
-        reply =
-          chosenLang === "bn"
-            ? "জি ইয়াসিন স্যার, আপনার লিঙ্কডইনে ৩টি নতুন ইনবক্স বার্তা এসেছে। সিলিকন ভ্যালি এআই-এর ডেভিড স্টার্লিং, ক্লাউডসফিয়ারের সারাহ জেনকিন্স এবং দেবনেশনের প্রতিষ্ঠাতা শাহরিয়ার কবির মেসেজ ও কানেকশন পাঠিয়েছেন।"
-            : "Sir, you have 3 unread messages on LinkedIn from David Sterling (Silicon Valley Recruiter), Sarah Jenkins, and Shahriar Kabir.";
-      } else if (
         cleanLower.includes("message") ||
         cleanLower.includes("মেসেজ") ||
         cleanLower.includes("কে কে") ||
-        cleanLower.includes("কার মেসেজ") ||
-        cleanLower.includes("বার্তা")
-      ) {
-        reply =
-          chosenLang === "bn"
-            ? "জি ইয়াসিন স্যার, আপনার ফেসবুক মেসেঞ্জারে ৩টি এবং লিঙ্কডইনে ৩টি—মোট ৬টি নতুন অপঠিত বার্তা এসেছে। তানভীর আহমেদ, নাফিসা রহমান এবং ডেভিড স্টার্লিং আপনাকে নক করেছেন।"
-            : "Sir, you have 6 unread messages across Facebook Messenger and LinkedIn from Tanvir Ahmed, Nafisa Rahman, and David Sterling.";
-      } else if (
+        cleanLower.includes("বার্তা") ||
         cleanLower.includes("facebook") ||
         cleanLower.includes("ফেসবুক")
       ) {
         reply =
           chosenLang === "bn"
-            ? "জি ইয়াসিন স্যার, আপনার ফেসবুক প্রোফাইল (Yeasin Munshi @yeasin.munshi.980) সম্পূর্ণ সিঙ্ক করা রয়েছে এবং মেসেঞ্জারে ৩টি নতুন মেসেজ রয়েছে।"
-            : "Sir, your Facebook profile (Yeasin Munshi @yeasin.munshi.980) is connected with 3 new Messenger notifications.";
+            ? "জি ইয়াসিন স্যার, আপনার মেসেঞ্জার ও হোয়াটসঅ্যাপ ইনবক্স দেখতে দয়া করে ব্যাকএন্ড ডাটাবেস বা মোবাইল ADB সিঙ্ক চালু রাখুন।"
+            : "Sir, please keep your database server or mobile ADB bridge active to inspect incoming Messenger and WhatsApp messages.";
       } else if (
         cleanLower.includes("weather") ||
         cleanLower.includes("আবহাওয়া") ||
@@ -468,8 +446,8 @@ export function useVoiceAssistant() {
       ) {
         reply =
           chosenLang === "bn"
-            ? "জি ইয়াসিন স্যার, ঢাকার বর্তমান তাপমাত্রা প্রায় ২৭ ডিগ্রি সেলসিয়াস, আকাশ পরিষ্কার এবং আবহাওয়া অত্যন্ত মনোরম।"
-            : "Sir, Dhaka temperature is currently 27°C with clear skies and pleasant weather.";
+            ? "জি ইয়াসিন স্যার, আবহাওয়া সার্ভিস সংযুক্ত হলে লাইভ তাপমাত্রা জানিয়ে দিতে পারব।"
+            : "Sir, please check live weather connectivity for real-time updates.";
       } else if (
         cleanLower.includes("python") ||
         cleanLower.includes("পাইথন") ||
@@ -480,48 +458,34 @@ export function useVoiceAssistant() {
       ) {
         reply =
           chosenLang === "bn"
-            ? "জি ইয়াসিন স্যার! চ্যাটজিপিটি ও ক্লড আর্কিটেকচারে আমার সিস্টেমে পাইথন রানার কার্নেল এবং ফুল এলএলএম কোডিং ইঞ্জিন সক্রিয় রয়েছে। আপনি পাইথন, জাভা বা যেকোনো প্রোগ্রামিং কোড বা সমাধান চাইলে বলুন, আমি এখনই লিখে দিচ্ছি।"
-            : "Yes Yeasin Sir! I am fully equipped with live Python execution and LLM multi-language code generation across Python, Java, C, and TypeScript.";
+            ? "জি ইয়াসিন স্যার! পাইথন ও এলএলএম কোডিং ইঞ্জিন সক্রিয় রয়েছে। আপনার প্রোগ্রামিং প্রশ্নটি বলুন।"
+            : "Yes Yeasin Sir! Python and multi-language code generation is ready.";
       } else if (
         cleanLower.includes("camera") ||
         cleanLower.includes("ক্যামেরা") ||
         cleanLower.includes("vision") ||
         cleanLower.includes("ভিশন") ||
         cleanLower.includes("সামনে কে") ||
-        cleanLower.includes("কে আছে দেখো") ||
         cleanLower.includes("ছোট ভাই") ||
-        cleanLower.includes("ভাইকে চেনো") ||
         cleanLower.includes("brother")
       ) {
-        if (
-          cleanLower.includes("ছোট ভাই") ||
-          cleanLower.includes("ভাই") ||
-          cleanLower.includes("brother")
-        ) {
-          reply =
-            chosenLang === "bn"
-              ? "আরে ইয়াসিন স্যার! আপনার ছোট ভাই তো ক্যামেরা ফ্রেমের ঠিক সামনে দাঁড়িয়ে আছে! ওর মুখের মিষ্টি হাসি দেখে মনে হচ্ছে ও আপনার কম্পিউটারে কি কাজ করছেন তা দেখতে এসেছে!"
-              : "Sir, your younger brother is right in front of the camera with a bright smile! Looks like he is curious about your screen!";
-        } else {
-          reply =
-            chosenLang === "bn"
-              ? "ক্যামেরা ভিশন সক্রিয় হয়েছে স্যার। আমি দেখতে পাচ্ছি আপনি ডেস্কে বসে গভীর মনোযোগ দিয়ে কাজ করছেন। লাইরা ভিশন মোডে লাইভ স্ক্যানার সচল রয়েছে।"
-              : "Camera vision active, Sir! You are present at your workstation in an optimal productive setting.";
-        }
+        reply =
+          chosenLang === "bn"
+            ? "ক্যামেরা ভিশন সক্রিয় হয়েছে ইয়াসিন স্যার।"
+            : "Camera vision active, Yeasin Sir.";
       } else if (
         cleanLower.includes("call") ||
         cleanLower.includes("কল দাও") ||
+        cleanLower.includes("কল দেও") ||
         cleanLower.includes("কল করো") ||
         cleanLower.includes("ফোন দাও") ||
         cleanLower.includes("ফোন করো") ||
-        cleanLower.includes("ভাবি") ||
-        cleanLower.includes("bhabi") ||
         cleanLower.includes("secure link")
       ) {
         reply =
           chosenLang === "bn"
-            ? "জি স্যার, ভাবির সাথে সিকিউর লিংক এনক্রিপ্টেড ভয়েস কল সংযুক্ত করা হচ্ছে..."
-            : "Yes Sir, establishing secure link encrypted voice channel to Bhabi...";
+            ? "জি ইয়াসিন স্যার, কল সার্ভারে সংযোগ পাওয়া যায়নি—ব্যাকএন্ড ও মোবাইল ADB সংযুক্ত করুন।"
+            : "Sir, unable to reach call bridge server right now.";
       } else {
         reply =
           chosenLang === "bn"

@@ -1,10 +1,11 @@
 import type { Request, Response } from "express";
 import { integrationsService } from "./integrations.service.js";
+import { clampText } from "../../security/security-guard.service.js";
 
 export class IntegrationsController {
-  public getProfile(_req: Request, res: Response): void {
+  public async getProfile(_req: Request, res: Response): Promise<void> {
     const profile = integrationsService.getUserProfile();
-    const accounts = integrationsService.getAllAccounts();
+    const accounts = await integrationsService.getAllAccountsAsync();
     res.json({
       success: true,
       data: {
@@ -14,12 +15,12 @@ export class IntegrationsController {
     });
   }
 
-  public getAccounts(_req: Request, res: Response): void {
-    const accounts = integrationsService.getAllAccounts();
+  public async getAccounts(_req: Request, res: Response): Promise<void> {
+    const accounts = await integrationsService.getAllAccountsAsync();
     res.json({ success: true, data: accounts });
   }
 
-  public updateAccount(req: Request, res: Response): void {
+  public async updateAccount(req: Request, res: Response): Promise<void> {
     const rawId = req.params.id;
     const platformId = Array.isArray(rawId) ? rawId[0] : rawId;
     if (!platformId) {
@@ -27,16 +28,29 @@ export class IntegrationsController {
       return;
     }
 
-    const { token, username, profileUrl } = req.body as {
+    const { token, username, profileUrl, messengerUrl, status } = req.body as {
       token?: string;
       username?: string;
       profileUrl?: string;
+      messengerUrl?: string;
+      status?: string;
     };
 
-    const updated = integrationsService.updateAccountCredentials(platformId, {
-      token,
-      username,
-      profileUrl
+    const safeProfileUrl =
+      typeof profileUrl === "string" && /^https?:\/\//i.test(profileUrl.trim())
+        ? profileUrl.trim().slice(0, 400)
+        : undefined;
+    const safeMessengerUrl =
+      typeof messengerUrl === "string" && /^https?:\/\//i.test(messengerUrl.trim())
+        ? messengerUrl.trim().slice(0, 400)
+        : undefined;
+
+    const updated = await integrationsService.updateAccountCredentials(clampText(platformId, 40), {
+      token: typeof token === "string" ? token.trim().slice(0, 500) : undefined,
+      username: typeof username === "string" ? clampText(username, 120) : undefined,
+      profileUrl: safeProfileUrl,
+      messengerUrl: safeMessengerUrl,
+      status: typeof status === "string" ? clampText(status, 40) : undefined
     });
 
     if (!updated) {

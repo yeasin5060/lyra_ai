@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ExternalLink,
@@ -8,15 +8,13 @@ import {
   Linkedin,
   Mail,
   MessageCircle,
-  Music,
   Share2,
-  Twitter,
-  Youtube,
-  Instagram,
   X,
   CheckCircle2,
   Volume2,
-  Clock
+  Clock,
+  RefreshCw,
+  Link2
 } from "lucide-react";
 import { cyberAudio } from "./cyber-audio-engine";
 
@@ -26,96 +24,18 @@ interface Props {
   onAskAccount: (query: string) => void;
 }
 
-const ACCOUNTS = [
-  {
-    id: "facebook",
-    name: "Facebook Profile & Messenger",
-    owner: "Yeasin Munshi",
-    username: "yeasin.munshi.980",
-    url: "https://www.facebook.com/yeasin.munshi.980/",
-    status: "Connected & Active",
-    icon: Facebook,
-    color: "#1877F2",
-    badge: "৩টি নতুন বার্তা"
-  },
-  {
-    id: "linkedin",
-    name: "LinkedIn Network & InMail",
-    owner: "Yeasin Munshi",
-    username: "yeasin-munshi-aa7467288",
-    url: "https://www.linkedin.com/in/yeasin-munshi-aa7467288/",
-    status: "Professional Active",
-    icon: Linkedin,
-    color: "#0A66C2",
-    badge: "৩টি নতুন ইনমেইল"
-  },
-  {
-    id: "whatsapp",
-    name: "WhatsApp Messenger",
-    owner: "Yeasin Munshi",
-    username: "+880 Personal & Business",
-    url: "https://wa.me/",
-    status: "Active Bridge",
-    icon: MessageCircle,
-    color: "#25D366",
-    badge: "Live"
-  },
-  {
-    id: "gmail",
-    name: "Gmail Inbox",
-    owner: "Yeasin Munshi",
-    username: "yeasindev01@gmail.com",
-    url: "https://mail.google.com",
-    status: "Workspace Synced",
-    icon: Mail,
-    color: "#EA4335",
-    badge: "Ready"
-  },
-  {
-    id: "youtube",
-    name: "YouTube Channel",
-    owner: "Yeasin Tech Studio",
-    username: "Yeasin Munshi Tech",
-    url: "https://youtube.com",
-    status: "Studio Standby",
-    icon: Youtube,
-    color: "#FF0000",
-    badge: "Standby"
-  },
-  {
-    id: "instagram",
-    name: "Instagram",
-    owner: "Yeasin Munshi",
-    username: "@yeasin.munshi",
-    url: "https://instagram.com",
-    status: "DM Standby",
-    icon: Instagram,
-    color: "#E4405F",
-    badge: "Standby"
-  },
-  {
-    id: "spotify",
-    name: "Spotify Audio",
-    owner: "Yeasin Munshi",
-    username: "Lo-Fi Stream Flow",
-    url: "https://spotify.com",
-    status: "Audio Active",
-    icon: Music,
-    color: "#1DB954",
-    badge: "Active"
-  },
-  {
-    id: "twitter",
-    name: "X (Twitter)",
-    owner: "Yeasin Munshi",
-    username: "@yeasin_dev",
-    url: "https://x.com",
-    status: "Feed Standby",
-    icon: Twitter,
-    color: "#1DA1F2",
-    badge: "Standby"
-  }
-];
+interface SocialAccountItem {
+  id: string;
+  platform: string;
+  name: string;
+  displayName?: string;
+  username: string;
+  profileUrl: string;
+  messengerUrl?: string;
+  status: string;
+  unreadCount?: number;
+  accentColor?: string;
+}
 
 export default function SocialAccountsModal({
   isOpen,
@@ -124,32 +44,108 @@ export default function SocialAccountsModal({
 }: Props) {
   const [activeTab, setActiveTab] = useState<"accounts" | "messages">("messages");
   const [messages, setMessages] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<SocialAccountItem[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [syncingDevice, setSyncingDevice] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [messengerLinkInput, setMessengerLinkInput] = useState("https://www.messenger.com/");
+  const [savingLink, setSavingLink] = useState(false);
+
+  const loadSocialData = useCallback(() => {
+    setLoadingMessages(true);
+    fetch("/api/media/messages")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.data)) {
+          const mapped = data.data.map((m: any) => ({
+            id: m.id,
+            platform: m.platformName || (m.platform === "whatsapp" ? "WhatsApp" : "Messenger"),
+            sender: m.senderName,
+            role: m.senderRole || "Contact",
+            text: m.messageText,
+            time: m.timeAgo || m.timeShort || "সম্প্রতি",
+            color: m.platform === "linkedin" ? "#0A66C2" : m.platform === "whatsapp" ? "#25D366" : "#0084FF",
+            icon: m.platform === "linkedin" ? Linkedin : m.platform === "whatsapp" ? MessageCircle : Facebook
+          }));
+          setMessages(mapped);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingMessages(false));
+
+    fetch("/api/integrations/accounts")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && Array.isArray(data.data)) {
+          setAccounts(data.data);
+          const messengerAcc = data.data.find((a: SocialAccountItem) => a.id === "messenger");
+          if (messengerAcc?.profileUrl) {
+            setMessengerLinkInput(messengerAcc.profileUrl);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
-      setLoadingMessages(true);
-      fetch("/api/media/messages")
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.success && Array.isArray(data.data)) {
-            const mapped = data.data.map((m: any) => ({
-              id: m.id,
-              platform: m.platformName || (m.platform === "whatsapp" ? "WhatsApp" : "Facebook Messenger"),
-              sender: m.senderName,
-              role: m.senderRole || "Contact",
-              text: m.messageText,
-              time: m.timeAgo || m.timeShort || "সম্প্রতি",
-              color: m.platform === "linkedin" ? "#0A66C2" : m.platform === "whatsapp" ? "#25D366" : "#1877F2",
-              icon: m.platform === "linkedin" ? Linkedin : m.platform === "whatsapp" ? MessageCircle : Facebook
-            }));
-            setMessages(mapped);
-          }
-        })
-        .catch(() => { })
-        .finally(() => setLoadingMessages(false));
+      setSyncNotice(null);
+      loadSocialData();
     }
-  }, [isOpen]);
+  }, [isOpen, loadSocialData]);
+
+  const handleSyncFromMobile = async () => {
+    setSyncingDevice(true);
+    setSyncNotice(null);
+    cyberAudio.playNodeClick();
+    try {
+      const res = await fetch("/api/media/sync-device", { method: "POST" });
+      const data = await res.json();
+      setSyncNotice(data.message || "সিঙ্ক সম্পন্ন হয়েছে।");
+      if (data.success) {
+        loadSocialData();
+      }
+    } catch {
+      setSyncNotice("মোবাইল নোটিফিকেশন সিঙ্ক করা যায়নি।");
+    } finally {
+      setSyncingDevice(false);
+    }
+  };
+
+  const handleSaveMessengerLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!messengerLinkInput.trim()) return;
+    setSavingLink(true);
+    cyberAudio.playNodeClick();
+    try {
+      const res = await fetch("/api/integrations/accounts/messenger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profileUrl: messengerLinkInput.trim(),
+          status: "Connected"
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSyncNotice("আপনার আসল Messenger লিংক MongoDB-তে সংরক্ষিত হয়েছে!");
+        loadSocialData();
+      } else {
+        setSyncNotice(data.message || "লিংক আপডেট করা যায়নি।");
+      }
+    } catch {
+      setSyncNotice("সার্ভার (port 5000) চালু নেই—MongoDB-তে সেভ করতে সার্ভার চালু করুন।");
+    } finally {
+      setSavingLink(false);
+    }
+  };
+
+  const resolvePlatformIcon = (platform: string) => {
+    if (platform === "whatsapp") return MessageCircle;
+    if (platform === "linkedin") return Linkedin;
+    if (platform === "gmail") return Mail;
+    return Facebook;
+  };
 
   return (
     <AnimatePresence>
@@ -177,14 +173,14 @@ export default function SocialAccountsModal({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-white tracking-wide">
-                      Yeasin Munshi • Social Vault & Live Messages
+                      Yeasin Munshi • Messenger, WhatsApp &amp; MongoDB Vault
                     </h3>
                     <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-500/30">
-                      Facebook & LinkedIn Synced
+                      Real DB Sync
                     </span>
                   </div>
                   <p className="text-xs text-gray-400 font-mono">
-                    Real-time Messenger & InMail Integration for LYRA AI
+                    Real Messenger Link • Android Notification Bridge • MongoDB Inbox
                   </p>
                 </div>
               </div>
@@ -200,8 +196,45 @@ export default function SocialAccountsModal({
               </button>
             </div>
 
+            {/* Real Messenger Link Save Bar + ADB Sync Trigger */}
+            <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto] items-center rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+              <form onSubmit={handleSaveMessengerLink} className="flex items-center gap-2">
+                <Link2 size={14} className="text-cyan-400 shrink-0" />
+                <input
+                  type="url"
+                  value={messengerLinkInput}
+                  onChange={(e) => setMessengerLinkInput(e.target.value)}
+                  placeholder="https://www.messenger.com/t/... বা আপনার Messenger লিংক"
+                  className="flex-1 rounded-lg bg-black/50 border border-white/15 px-2.5 py-1.5 text-xs text-white placeholder-gray-500 font-mono focus:outline-none focus:border-cyan-400"
+                />
+                <button
+                  type="submit"
+                  disabled={savingLink}
+                  className="rounded-lg bg-cyan-500/20 border border-cyan-500/40 px-3 py-1.5 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/30 transition shrink-0"
+                >
+                  {savingLink ? "সেভ হচ্ছে..." : "Messenger লিংক সেভ"}
+                </button>
+              </form>
+
+              <button
+                type="button"
+                onClick={handleSyncFromMobile}
+                disabled={syncingDevice}
+                className="flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 transition"
+              >
+                <RefreshCw size={12} className={syncingDevice ? "animate-spin" : ""} />
+                <span>{syncingDevice ? "সিঙ্ক হচ্ছে..." : "ফোন থেকে মেসেজ সিঙ্ক"}</span>
+              </button>
+            </div>
+
+            {syncNotice && (
+              <div className="mt-2 rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-3 py-2 text-xs text-emerald-200">
+                {syncNotice}
+              </div>
+            )}
+
             {/* Tab Selector & Voice Trigger Bar */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center rounded-xl bg-white/5 border border-white/10 p-0.5 text-xs font-semibold">
                 <button
                   onClick={() => {
@@ -213,7 +246,7 @@ export default function SocialAccountsModal({
                     : "text-gray-400 hover:text-white"
                     }`}
                 >
-                  ইনবক্স বার্তা ({messages.length})
+                  রিয়েল ইনবক্স বার্তা ({messages.length})
                 </button>
                 <button
                   onClick={() => {
@@ -225,7 +258,7 @@ export default function SocialAccountsModal({
                     : "text-gray-400 hover:text-white"
                     }`}
                 >
-                  সংযুক্ত প্রোফাইলসমূহ ({ACCOUNTS.length})
+                  সংযুক্ত লিংকসমূহ ({accounts.length})
                 </button>
               </div>
 
@@ -242,16 +275,19 @@ export default function SocialAccountsModal({
               </button>
             </div>
 
-            {/* Tab 1: Messages Feed (Dynamic Real Database Stream) */}
+            {/* Tab 1: Messages Feed (MongoDB Stream Only — Zero Dummy Data) */}
             {activeTab === "messages" && (
-              <div className="mt-4 space-y-3 max-h-[380px] overflow-y-auto pr-1">
+              <div className="mt-4 space-y-3 max-h-[340px] overflow-y-auto pr-1">
                 {loadingMessages ? (
                   <div className="py-10 text-center text-xs text-emerald-400 font-mono animate-pulse">
-                    ডাটাবেস থেকে মেসেজ লোড হচ্ছে...
+                    MongoDB ডাটাবেস থেকে রিয়েল মেসেজ লোড হচ্ছে...
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-gray-400">
-                    ডাটাবেসে কোনো মেসেজ পাওয়া যায়নি।
+                  <div className="py-8 px-4 text-center text-xs text-gray-400 rounded-2xl border border-white/10 bg-white/[0.02] space-y-1.5">
+                    <div className="text-gray-200 font-semibold">ডাটাবেসে এখনো কোনো রিয়েল মেসেজ আসেনি</div>
+                    <p className="text-[11px] text-gray-400">
+                      সব ডামি ডাটা মুছে ফেলা হয়েছে। আপনার অ্যান্ড্রয়েড ফোন কানেক্ট করে উপরে <b>&quot;ফোন থেকে মেসেজ সিঙ্ক&quot;</b> বাটনে ক্লিক করলে Messenger ও WhatsApp-এর আসল মেসেজ এখানে চলে আসবে।
+                    </p>
                   </div>
                 ) : (
                   messages.map((msg) => {
@@ -289,7 +325,7 @@ export default function SocialAccountsModal({
                         </div>
 
                         <p className="mt-1 text-xs text-gray-300 leading-relaxed font-light pl-9">
-                          "{msg.text}"
+                          &quot;{msg.text}&quot;
                         </p>
 
                         <div className="mt-1 pl-9 flex items-center justify-between text-[11px] pt-1.5 border-t border-white/5">
@@ -314,11 +350,12 @@ export default function SocialAccountsModal({
               </div>
             )}
 
-            {/* Tab 2: Accounts Grid */}
+            {/* Tab 2: Connected Real Accounts & Messenger Links */}
             {activeTab === "accounts" && (
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 max-h-[380px] overflow-y-auto pr-1">
-                {ACCOUNTS.map((acc) => {
-                  const Icon = acc.icon;
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 max-h-[340px] overflow-y-auto pr-1">
+                {accounts.map((acc) => {
+                  const Icon = resolvePlatformIcon(acc.platform);
+                  const color = acc.accentColor || "#0084FF";
                   return (
                     <div
                       key={acc.id}
@@ -329,16 +366,16 @@ export default function SocialAccountsModal({
                           <div
                             className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 shadow-sm"
                             style={{
-                              backgroundColor: `${acc.color}20`,
-                              borderColor: `${acc.color}40`,
-                              color: acc.color
+                              backgroundColor: `${color}20`,
+                              borderColor: `${color}40`,
+                              color
                             }}
                           >
-                            {Icon ? <Icon size={16} /> : null}
+                            <Icon size={16} />
                           </div>
                           <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[9px] font-bold text-emerald-300 border border-emerald-500/30">
                             <CheckCircle2 size={10} />
-                            {acc.badge}
+                            {acc.status}
                           </span>
                         </div>
 
@@ -346,8 +383,8 @@ export default function SocialAccountsModal({
                           <h4 className="text-xs font-bold text-white group-hover:text-violet-200 transition">
                             {acc.name}
                           </h4>
-                          <p className="text-[11px] text-gray-300 font-medium">{acc.owner}</p>
-                          <p className="text-[10px] text-gray-500 font-mono truncate">{acc.username}</p>
+                          <p className="text-[11px] text-gray-300 font-medium">{acc.displayName || "Yeasin Munshi"}</p>
+                          <p className="text-[10px] text-gray-500 font-mono truncate">{acc.profileUrl}</p>
                         </div>
                       </div>
 
@@ -355,21 +392,21 @@ export default function SocialAccountsModal({
                         <button
                           onClick={() => {
                             cyberAudio.playNodeClick();
-                            onAskAccount(`${acc.name} এর আপডেট বলো`);
+                            onAskAccount(`${acc.name} এর মেসেজ বলো`);
                             onClose();
                           }}
                           className="text-violet-300 hover:text-white font-medium text-[11px] transition"
                         >
-                          আপডেট শুনুন
+                          মেসেজ শুনুন
                         </button>
 
                         <a
-                          href={acc.url}
+                          href={acc.profileUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-1 text-cyan-400 hover:text-cyan-300 font-semibold text-[11px] transition"
                         >
-                          <span>ভিজিট করুন</span>
+                          <span>ওপেন করুন</span>
                           <ExternalLink size={11} />
                         </a>
                       </div>

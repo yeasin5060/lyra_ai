@@ -6,6 +6,7 @@ import { MessageModel } from "../../models/message.model.js";
 import { ContactModel } from "../../models/contact.model.js";
 import { CallLogModel } from "../../models/call-log.model.js";
 import { ConversationModel } from "../../models/conversation.model.js";
+import { SocialAccountModel } from "../../models/social-account.model.js";
 
 export interface StoredMessage {
   id: string;
@@ -33,243 +34,82 @@ export interface StoredContact {
   createdAt: string;
 }
 
-// Initial Real Seed Data for Yeasin Munshi (Removed all generic dummy entries)
-const REAL_SEED_CONTACTS: StoredContact[] = [
-  {
-    id: "cnt-bhabi",
-    name: "Bhabi",
-    nameBangla: "ভাবি",
-    phone: "+8801700000000",
-    relationship: "পরিবার",
-    avatarLetter: "ভা",
-    color: "#10B981",
-    isFavorite: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "cnt-tanvir",
-    name: "Tanvir Ahmed",
-    nameBangla: "তানভীর আহমেদ",
-    phone: "+8801812345678",
-    relationship: "Senior Tech Lead / Colleague",
-    avatarLetter: "তা",
-    color: "#3B82F6",
-    isFavorite: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "cnt-mom",
-    name: "Mom",
-    nameBangla: "মা",
-    phone: "+8801711223344",
-    relationship: "পরিবার",
-    avatarLetter: "মা",
-    color: "#EC4899",
-    isFavorite: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "cnt-father",
-    name: "Father",
-    nameBangla: "বাবা",
-    phone: "+8801711998877",
-    relationship: "পরিবার",
-    avatarLetter: "বা",
-    color: "#8B5CF6",
-    isFavorite: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "cnt-nafisa",
-    name: "Nafisa Rahman",
-    nameBangla: "নাফিসা রহমান",
-    phone: "+8801912345678",
-    relationship: "Client Project Manager",
-    avatarLetter: "না",
-    color: "#F59E0B",
-    isFavorite: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "cnt-brother",
-    name: "Choto Bhai",
-    nameBangla: "ছোট ভাই",
-    phone: "+8801755667788",
-    relationship: "পরিবার",
-    avatarLetter: "ছো",
-    color: "#06B6D4",
-    isFavorite: true,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "cnt-office",
-    name: "Office Support",
-    nameBangla: "অফিস",
-    phone: "+8801800112233",
-    relationship: "Work",
-    avatarLetter: "অ",
-    color: "#6366F1",
-    isFavorite: false,
-    createdAt: new Date().toISOString()
-  }
-];
+export interface StoredSocialAccount {
+  id: string;
+  platform: string;
+  name: string;
+  owner: string;
+  username: string;
+  profileUrl: string;
+  messengerUrl?: string;
+  status: string;
+  unreadCount: number;
+  accentColor: string;
+  lastSyncedAt: string;
+}
 
-const REAL_SEED_MESSAGES: StoredMessage[] = [
+const DEFAULT_SOCIAL_ACCOUNTS: StoredSocialAccount[] = [
   {
-    id: "msg-1",
-    platform: "facebook",
-    platformName: "মেসেঞ্জার",
-    senderName: "Rai Zn",
-    senderRole: "Subscriber",
-    messageText: "জিহি, আসসালামু আলাইকুম, আমি আপনার ইউটিউব সাবস্ক্রাইবার বলছি! নতুন প্রজেক্টের ভিডিও কবে আসবে?",
-    timeAgo: "১০ মিনিট আগে",
-    timeShort: "১০:৩২",
-    priority: "high",
-    read: false,
-    createdAt: new Date().toISOString()
+    id: "messenger",
+    platform: "messenger",
+    name: "Facebook Messenger",
+    owner: "Yeasin Munshi",
+    username: "yeasin.munshi.980",
+    profileUrl: "https://www.messenger.com/",
+    messengerUrl: "https://m.me/yeasin.munshi.980",
+    status: "Linked",
+    unreadCount: 0,
+    accentColor: "#0084FF",
+    lastSyncedAt: new Date().toISOString()
   },
   {
-    id: "msg-2",
+    id: "facebook",
+    platform: "facebook",
+    name: "Facebook Profile",
+    owner: "Yeasin Munshi",
+    username: "yeasin.munshi.980",
+    profileUrl: "https://www.facebook.com/yeasin.munshi.980/",
+    messengerUrl: "https://www.facebook.com/messages/",
+    status: "Linked",
+    unreadCount: 0,
+    accentColor: "#1877F2",
+    lastSyncedAt: new Date().toISOString()
+  },
+  {
+    id: "whatsapp",
     platform: "whatsapp",
-    platformName: "WhatsApp",
-    senderName: "Rai Zn",
-    senderRole: "Subscriber",
-    messageText: "ভাইয়া আপনার এআই অ্যাসিস্ট্যান্টের লাইভ ডেমো ভিডিওটা অসাধারণ হয়েছে!",
-    timeAgo: "১২ মিনিট আগে",
-    timeShort: "১০:২০",
-    priority: "normal",
-    read: false,
-    createdAt: new Date().toISOString()
+    name: "WhatsApp",
+    owner: "Yeasin Munshi",
+    username: "Connected via Mobile / Cloud Bridge",
+    profileUrl: "https://web.whatsapp.com/",
+    status: "Ready",
+    unreadCount: 0,
+    accentColor: "#25D366",
+    lastSyncedAt: new Date().toISOString()
   },
   {
-    id: "msg-3",
-    platform: "facebook",
-    platformName: "FB",
-    senderName: "Ashraful ALAM",
-    senderRole: "Collaborator",
-    messageText: "ইয়াসিন ভাই, প্রজেক্টের গিটহাব রিপোজিটরির এক্সেস পেলাম। আর্কিটেকচার দেখে বেশ ভালো লাগছে।",
-    timeAgo: "৪০ মিনিট আগে",
-    timeShort: "০৯:৫২",
-    priority: "normal",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-4",
-    platform: "whatsapp",
-    platformName: "WhatsApp",
-    senderName: "Ashraful ALAM",
-    senderRole: "Collaborator",
-    messageText: "ভাইয়া, নেক্সট উইকের মিটআপে কি জয়েন করছেন?",
-    timeAgo: "৪৭ মিনিট আগে",
-    timeShort: "০৯:৪৫",
-    priority: "normal",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-5",
-    platform: "facebook",
-    platformName: "FB",
-    senderName: "Mony Khan",
-    senderRole: "Subscriber",
-    messageText: "আসসালামু আলাইকুম ভাইয়া, আপনার প্রজেক্টের পরবর্তী আপডেট দেখার অপেক্ষায় আছি।",
-    timeAgo: "৫২ মিনিট আগে",
-    timeShort: "০৯:৪০",
-    priority: "normal",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-6",
-    platform: "whatsapp",
-    platformName: "WhatsApp",
-    senderName: "Mony Khan",
-    senderRole: "Subscriber",
-    messageText: "ভাইয়া আপনার টিউটোরিয়ালগুলো সবসময় দারুণ হয়। শুভকামনা!",
-    timeAgo: "১ ঘণ্টা আগে",
-    timeShort: "০৯:২২",
-    priority: "normal",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-7",
-    platform: "facebook",
-    platformName: "FB",
-    senderName: "Md Yeasin Arafat",
-    senderRole: "Full-Stack Dev",
-    messageText: "জিহি, আসসালামু আলাইকুম ভাইয়া, আপনার প্রজেক্টের লাইভ ড্যাশবোর্ড দেখে চমকে গেলাম।",
-    timeAgo: "১ ঘণ্টা ২০ মিনিট আগে",
-    timeShort: "০৮:৫২",
-    priority: "high",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-8",
-    platform: "whatsapp",
-    platformName: "WhatsApp",
-    senderName: "Md Yeasin Arafat",
-    senderRole: "Full-Stack Dev",
-    messageText: "ভাইয়া, নেক্সট.জেএস ১৫ আর পাইথন রানার নিয়ে কোনো হেল্প লাগলে জানাবেন।",
-    timeAgo: "১ ঘণ্টা ৪২ মিনিট আগে",
-    timeShort: "০৮:৩০",
-    priority: "normal",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-9",
-    platform: "facebook",
-    platformName: "মেসেঞ্জার",
-    senderName: "তানভীর আহমেদ",
-    senderRole: "Senior Tech Lead",
-    messageText: "ইয়াসিন ভাই, আমাদের নেক্সট এআই প্রজেক্টের ডিপ্লয়মেন্ট আর্কিটেকচার রেডি আছে? একটু চেক করে আপডেট দিবেন প্লিজ।",
-    timeAgo: "২ ঘণ্টা আগে",
-    timeShort: "০৮:১৫",
-    priority: "high",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-10",
-    platform: "facebook",
-    platformName: "মেসেঞ্জার",
-    senderName: "নাফিসা রহমান",
-    senderRole: "Client Project Manager",
-    messageText: "আসসালামু আলাইকুম ভাইয়া, আমাদের ওয়েব ক্লায়েন্ট ড্যাশবোর্ডের ডিজাইন রিভিউ কমপ্লিট হয়েছে। ফিডব্যাক পাঠিয়েছি।",
-    timeAgo: "২ ঘণ্টা ২০ মিনিট আগে",
-    timeShort: "০৮:০০",
-    priority: "normal",
-    read: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "msg-11",
+    id: "linkedin",
     platform: "linkedin",
-    platformName: "LinkedIn",
-    senderName: "David Sterling",
-    senderRole: "Senior Recruiter @ Silicon Valley AI",
-    messageText: "Hi Yeasin, I was thoroughly impressed by your Autonomous Agent architectures and Full-Stack AI portfolio. Are you open for a Lead AI Engineer role?",
-    timeAgo: "৩ ঘণ্টা আগে",
-    timeShort: "০৭:৪৫",
-    priority: "high",
-    read: false,
-    createdAt: new Date().toISOString()
+    name: "LinkedIn",
+    owner: "Yeasin Munshi",
+    username: "yeasin-munshi-aa7467288",
+    profileUrl: "https://www.linkedin.com/in/yeasin-munshi-aa7467288/",
+    status: "Linked",
+    unreadCount: 0,
+    accentColor: "#0A66C2",
+    lastSyncedAt: new Date().toISOString()
   },
   {
-    id: "msg-12",
-    platform: "linkedin",
-    platformName: "LinkedIn",
-    senderName: "Sarah Jenkins",
-    senderRole: "Head of AI Products @ CloudSphere",
-    messageText: "Hello Yeasin! Loved your recent updates regarding Next.js 15 and AI Voice systems. We'd love to invite you to collaborate with our engineering team.",
-    timeAgo: "৪ ঘণ্টা আগে",
-    timeShort: "০৬:৩০",
-    priority: "high",
-    read: false,
-    createdAt: new Date().toISOString()
+    id: "gmail",
+    platform: "gmail",
+    name: "Gmail",
+    owner: "Yeasin Munshi",
+    username: "yeasindev01@gmail.com",
+    profileUrl: "https://mail.google.com/",
+    status: "Linked",
+    unreadCount: 0,
+    accentColor: "#EA4335",
+    lastSyncedAt: new Date().toISOString()
   }
 ];
 
@@ -281,16 +121,18 @@ export class DatabaseStoreService {
     contacts: StoredContact[];
     calls: any[];
     conversations: any[];
+    socialAccounts: StoredSocialAccount[];
   };
 
   constructor() {
     const currentDir = path.dirname(fileURLToPath(import.meta.url));
     this.localStorePath = path.resolve(currentDir, "../../../data/lyra_real_db.json");
     this.inMemoryCache = {
-      messages: [...REAL_SEED_MESSAGES],
-      contacts: [...REAL_SEED_CONTACTS],
+      messages: [],
+      contacts: [],
       calls: [],
-      conversations: []
+      conversations: [],
+      socialAccounts: [...DEFAULT_SOCIAL_ACCOUNTS]
     };
     void this.initStorage();
   }
@@ -306,17 +148,20 @@ export class DatabaseStoreService {
       if (exists) {
         const raw = await fs.readFile(this.localStorePath, "utf-8");
         const parsed = JSON.parse(raw);
-        if (parsed.messages && Array.isArray(parsed.messages)) {
+        if (Array.isArray(parsed.messages)) {
           this.inMemoryCache.messages = parsed.messages;
         }
-        if (parsed.contacts && Array.isArray(parsed.contacts)) {
+        if (Array.isArray(parsed.contacts)) {
           this.inMemoryCache.contacts = parsed.contacts;
         }
-        if (parsed.calls && Array.isArray(parsed.calls)) {
+        if (Array.isArray(parsed.calls)) {
           this.inMemoryCache.calls = parsed.calls;
         }
-        if (parsed.conversations && Array.isArray(parsed.conversations)) {
+        if (Array.isArray(parsed.conversations)) {
           this.inMemoryCache.conversations = parsed.conversations;
+        }
+        if (Array.isArray(parsed.socialAccounts) && parsed.socialAccounts.length > 0) {
+          this.inMemoryCache.socialAccounts = parsed.socialAccounts;
         }
       } else {
         await this.persistLocalFile();
@@ -325,9 +170,8 @@ export class DatabaseStoreService {
       console.warn("Storage init warning:", err);
     }
 
-    // If MongoDB is connected, sync to MongoDB Atlas
     if (mongoose.connection.readyState === 1) {
-      void this.syncToMongo();
+      await this.syncWithMongo();
     }
   }
 
@@ -342,24 +186,49 @@ export class DatabaseStoreService {
     await this.persistQueue;
   }
 
-  private async syncToMongo(): Promise<void> {
+  private async syncWithMongo(): Promise<void> {
     try {
       if (mongoose.connection.readyState !== 1) return;
 
-      const msgModel = MessageModel as any;
-      const cntModel = ContactModel as any;
-
-      const msgCount = await msgModel.countDocuments();
-      if (msgCount === 0 && this.inMemoryCache.messages.length > 0) {
-        const cleanMsgs = this.inMemoryCache.messages.map(({ id: _id, ...rest }) => rest);
-        await msgModel.insertMany(cleanMsgs);
+      const socialModel = SocialAccountModel as any;
+      const socialCount = await socialModel.countDocuments();
+      if (socialCount === 0) {
+        for (const acc of this.inMemoryCache.socialAccounts) {
+          await socialModel.findOneAndUpdate(
+            { accountId: acc.id },
+            {
+              accountId: acc.id,
+              platform: acc.platform,
+              name: acc.name,
+              owner: acc.owner,
+              username: acc.username,
+              profileUrl: acc.profileUrl,
+              messengerUrl: acc.messengerUrl || "",
+              status: acc.status,
+              unreadCount: acc.unreadCount,
+              accentColor: acc.accentColor,
+              lastSyncedAt: new Date(acc.lastSyncedAt)
+            },
+            { upsert: true }
+          );
+        }
       }
 
-      const cntCount = await cntModel.countDocuments();
-      if (cntCount === 0 && this.inMemoryCache.contacts.length > 0) {
-        const cleanContacts = this.inMemoryCache.contacts.map(({ id: _id, ...rest }) => rest);
-        await cntModel.insertMany(cleanContacts);
-      }
+      // Refresh cache from MongoDB when connected
+      const [msgs, contacts, calls, convs, socials] = await Promise.all([
+        this.getMessages(100),
+        this.getContacts(),
+        (CallLogModel as any).find().sort({ createdAt: -1 }).limit(30).lean(),
+        (ConversationModel as any).find().sort({ createdAt: -1 }).limit(50).lean(),
+        this.getSocialAccounts()
+      ]);
+
+      this.inMemoryCache.messages = msgs;
+      this.inMemoryCache.contacts = contacts;
+      this.inMemoryCache.calls = calls || [];
+      this.inMemoryCache.conversations = convs || [];
+      if (socials.length > 0) this.inMemoryCache.socialAccounts = socials;
+      await this.persistLocalFile();
     } catch (err) {
       console.warn("MongoDB sync warning:", err);
     }
@@ -367,7 +236,11 @@ export class DatabaseStoreService {
 
   public async onMongoConnected(): Promise<void> {
     await this.initStorage();
-    await this.syncToMongo();
+    await this.syncWithMongo();
+  }
+
+  public isMongoConnected(): boolean {
+    return mongoose.connection.readyState === 1;
   }
 
   public getCallsCached(limit = 10): any[] {
@@ -378,7 +251,7 @@ export class DatabaseStoreService {
     return this.inMemoryCache.conversations.slice(0, limit);
   }
 
-  public getMessagesCached(limit = 20): StoredMessage[] {
+  public getMessagesCached(limit = 50): StoredMessage[] {
     return this.inMemoryCache.messages.slice(0, limit);
   }
 
@@ -386,33 +259,121 @@ export class DatabaseStoreService {
     return this.inMemoryCache.contacts;
   }
 
-  public async getMessages(limit = 20): Promise<StoredMessage[]> {
+  public async getSocialAccounts(): Promise<StoredSocialAccount[]> {
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const docs = await (SocialAccountModel as any).find().lean();
+        if (docs && docs.length > 0) {
+          return docs.map((d: any) => ({
+            id: d.accountId || d._id.toString(),
+            platform: d.platform,
+            name: d.name,
+            owner: d.owner || "Yeasin Munshi",
+            username: d.username || "",
+            profileUrl: d.profileUrl,
+            messengerUrl: d.messengerUrl || "",
+            status: d.status || "Linked",
+            unreadCount: Number(d.unreadCount || 0),
+            accentColor: d.accentColor || "#1877F2",
+            lastSyncedAt: d.lastSyncedAt ? new Date(d.lastSyncedAt).toISOString() : new Date().toISOString()
+          }));
+        }
+      } catch {}
+    }
+    return this.inMemoryCache.socialAccounts;
+  }
+
+  public async upsertSocialAccount(
+    accountId: string,
+    updates: Partial<StoredSocialAccount>
+  ): Promise<StoredSocialAccount | null> {
+    const idx = this.inMemoryCache.socialAccounts.findIndex((a) => a.id === accountId);
+    const existing =
+      idx >= 0
+        ? this.inMemoryCache.socialAccounts[idx]!
+        : {
+            id: accountId,
+            platform: updates.platform || accountId,
+            name: updates.name || accountId,
+            owner: updates.owner || "Yeasin Munshi",
+            username: updates.username || "",
+            profileUrl: updates.profileUrl || "https://www.messenger.com/",
+            messengerUrl: updates.messengerUrl || "",
+            status: updates.status || "Connected",
+            unreadCount: 0,
+            accentColor: updates.accentColor || "#0084FF",
+            lastSyncedAt: new Date().toISOString()
+          };
+
+    const merged: StoredSocialAccount = {
+      ...existing,
+      ...updates,
+      id: accountId,
+      lastSyncedAt: new Date().toISOString()
+    };
+
+    if (idx >= 0) this.inMemoryCache.socialAccounts[idx] = merged;
+    else this.inMemoryCache.socialAccounts.unshift(merged);
+
+    void this.persistLocalFile();
+
+    if (mongoose.connection.readyState === 1) {
+      try {
+        await (SocialAccountModel as any).findOneAndUpdate(
+          { accountId },
+          {
+            accountId,
+            platform: merged.platform,
+            name: merged.name,
+            owner: merged.owner,
+            username: merged.username,
+            profileUrl: merged.profileUrl,
+            messengerUrl: merged.messengerUrl || "",
+            status: merged.status,
+            unreadCount: merged.unreadCount,
+            accentColor: merged.accentColor,
+            lastSyncedAt: new Date()
+          },
+          { upsert: true, new: true }
+        );
+      } catch {}
+    }
+    return merged;
+  }
+
+  public async getMessages(limit = 50): Promise<StoredMessage[]> {
     if (mongoose.connection.readyState === 1) {
       try {
         const docs = await (MessageModel as any).find().sort({ createdAt: -1 }).limit(limit).lean();
-        if (docs && docs.length > 0) {
-          return docs.map((d: any) => ({
-            id: d._id.toString(),
-            platform: d.platform,
-            platformName: d.platformName,
-            senderName: d.senderName,
-            senderRole: d.senderRole,
-            messageText: d.messageText,
-            timeAgo: d.timeAgo,
-            timeShort: d.timeShort,
-            priority: d.priority,
-            read: d.read,
-            createdAt: d.createdAt?.toISOString() || new Date().toISOString()
-          }));
-        }
-      } catch { }
+        return docs.map((d: any) => ({
+          id: d._id.toString(),
+          platform: d.platform,
+          platformName: d.platformName,
+          senderName: d.senderName,
+          senderRole: d.senderRole,
+          messageText: d.messageText,
+          timeAgo: d.timeAgo,
+          timeShort: d.timeShort,
+          priority: d.priority,
+          read: d.read,
+          createdAt: d.createdAt?.toISOString() || new Date().toISOString()
+        }));
+      } catch {}
     }
     return this.inMemoryCache.messages.slice(0, limit);
   }
 
   public async addMessage(msg: Omit<StoredMessage, "id" | "createdAt">): Promise<StoredMessage> {
+    const duplicate = this.inMemoryCache.messages.find(
+      (m) =>
+        m.platform === msg.platform &&
+        m.senderName === msg.senderName &&
+        m.messageText === msg.messageText
+    );
+    if (duplicate) return duplicate;
+
     const newMsg: StoredMessage = {
-      id: `msg-${Date.now()}`,
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       ...msg,
       createdAt: new Date().toISOString()
     };
@@ -421,8 +382,19 @@ export class DatabaseStoreService {
 
     if (mongoose.connection.readyState === 1) {
       try {
-        await (MessageModel as any).create(newMsg);
-      } catch { }
+        const createdDoc = await (MessageModel as any).create({
+          platform: newMsg.platform,
+          platformName: newMsg.platformName,
+          senderName: newMsg.senderName,
+          senderRole: newMsg.senderRole || "",
+          messageText: newMsg.messageText,
+          timeAgo: newMsg.timeAgo,
+          timeShort: newMsg.timeShort,
+          priority: newMsg.priority,
+          read: newMsg.read
+        });
+        if (createdDoc?._id) newMsg.id = createdDoc._id.toString();
+      } catch {}
     }
     return newMsg;
   }
@@ -435,7 +407,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (MessageModel as any).findByIdAndUpdate(id, { read: true });
-      } catch { }
+      } catch {}
     }
     return true;
   }
@@ -444,27 +416,28 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         const docs = await (ContactModel as any).find().sort({ isFavorite: -1, name: 1 }).lean();
-        if (docs && docs.length > 0) {
-          return docs.map((d: any) => ({
-            id: d._id.toString(),
-            name: d.name,
-            nameBangla: d.nameBangla,
-            phone: d.phone,
-            relationship: d.relationship,
-            avatarLetter: d.avatarLetter,
-            color: d.color,
-            isFavorite: d.isFavorite,
-            createdAt: d.createdAt?.toISOString() || new Date().toISOString()
-          }));
-        }
-      } catch { }
+        return docs.map((d: any) => ({
+          id: d._id.toString(),
+          name: d.name,
+          nameBangla: d.nameBangla,
+          phone: d.phone,
+          relationship: d.relationship,
+          avatarLetter: d.avatarLetter,
+          color: d.color,
+          isFavorite: d.isFavorite,
+          createdAt: d.createdAt?.toISOString() || new Date().toISOString()
+        }));
+      } catch {}
     }
     return this.inMemoryCache.contacts;
   }
 
   public async addContact(contact: Omit<StoredContact, "id" | "createdAt">): Promise<StoredContact> {
+    const existing = this.inMemoryCache.contacts.find((c) => c.phone === contact.phone);
+    if (existing) return existing;
+
     const newContact: StoredContact = {
-      id: `cnt-${Date.now()}`,
+      id: `cnt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       ...contact,
       avatarLetter: contact.nameBangla ? contact.nameBangla.slice(0, 1) : contact.name.slice(0, 1),
       createdAt: new Date().toISOString()
@@ -474,8 +447,17 @@ export class DatabaseStoreService {
 
     if (mongoose.connection.readyState === 1) {
       try {
-        await (ContactModel as any).create(newContact);
-      } catch { }
+        const doc = await (ContactModel as any).create({
+          name: newContact.name,
+          nameBangla: newContact.nameBangla,
+          phone: newContact.phone,
+          relationship: newContact.relationship,
+          avatarLetter: newContact.avatarLetter,
+          color: newContact.color,
+          isFavorite: newContact.isFavorite
+        });
+        if (doc?._id) newContact.id = doc._id.toString();
+      } catch {}
     }
     return newContact;
   }
@@ -487,7 +469,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (CallLogModel as any).create(call);
-      } catch { }
+      } catch {}
     }
   }
 
@@ -498,7 +480,7 @@ export class DatabaseStoreService {
     if (mongoose.connection.readyState === 1) {
       try {
         await (ConversationModel as any).create(conv);
-      } catch { }
+      } catch {}
     }
   }
 }

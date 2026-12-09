@@ -339,6 +339,35 @@ export function getLocalDbContacts(): LocalDbContact[] {
   }
 }
 
+const BN_DIGITS: Record<string, string> = {
+  "০": "0",
+  "১": "1",
+  "২": "2",
+  "৩": "3",
+  "৪": "4",
+  "৫": "5",
+  "৬": "6",
+  "৭": "7",
+  "৮": "8",
+  "৯": "9"
+};
+
+export function extractPhoneNumberFromSpeech(rawText: string): string | null {
+  if (!rawText) return null;
+  const ascii = rawText.replace(/[০-৯]/g, (d) => BN_DIGITS[d] || d);
+  const collapsed = ascii.replace(/(?<=\d)[\s\-]+(?=\d)/g, "");
+  const bdMatch = collapsed.match(/(?:\+?88)?01[3-9]\d{8}/);
+  if (bdMatch) return bdMatch[0].replace(/[\s\-()]/g, "");
+
+  const intlMatch = collapsed.match(/\+\d{7,15}/);
+  if (intlMatch) return intlMatch[0].replace(/[\s\-()]/g, "");
+
+  const plainDigits = collapsed.match(/\b\d{7,15}\b/);
+  if (plainDigits) return plainDigits[0];
+
+  return null;
+}
+
 export function saveLocalDbContact(contact: Omit<LocalDbContact, "id">): LocalDbContact {
   const created: LocalDbContact = {
     id: `cnt-${Date.now()}`,

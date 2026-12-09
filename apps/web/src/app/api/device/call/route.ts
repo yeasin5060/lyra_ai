@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findLocalDbContact } from "@/lib/ai/server-ai-config";
+import { extractPhoneNumberFromSpeech, findLocalDbContact } from "@/lib/ai/server-ai-config";
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,56 +17,40 @@ export async function POST(req: NextRequest) {
         signal: controller.signal
       });
       clearTimeout(timeout);
-      if (res.ok) {
+      if (res.status !== 503 && res.status !== 502) {
         const data = await res.json();
-        return NextResponse.json(data);
+        return NextResponse.json(data, { status: res.status });
       }
     } catch {}
 
-    const clean = (target || "").toLowerCase();
-    const dbMatch = findLocalDbContact(String(target || ""));
-    let contactName = dbMatch ? dbMatch.nameBangla || dbMatch.name : "ভাবি";
-    let phoneNumber = dbMatch ? dbMatch.phone : "+8801700000000";
+    const rawTarget = String(target || "").trim();
+    const spokenPhone = extractPhoneNumberFromSpeech(rawTarget);
+    const dbMatch = findLocalDbContact(rawTarget);
 
-    if (!dbMatch) {
-      if (clean.includes("তানভীর") || clean.includes("tanvir")) {
-        contactName = "তানভীর আহমেদ";
-        phoneNumber = "+8801812345678";
-      } else if (clean.includes("মা") || clean.includes("mom")) {
-        contactName = "মা";
-        phoneNumber = "+8801711223344";
-      } else if (clean.includes("বাবা") || clean.includes("father")) {
-        contactName = "বাবা";
-        phoneNumber = "+8801711998877";
-      } else if (clean.includes("নাফিসা") || clean.includes("nafisa")) {
-        contactName = "নাফিসা রহমান";
-        phoneNumber = "+8801912345678";
-      } else if (clean.includes("ভাই") || clean.includes("brother")) {
-        contactName = "ছোট ভাই";
-        phoneNumber = "+8801755667788";
-      } else if (clean.includes("অফিস") || clean.includes("office")) {
-        contactName = "অফিস";
-        phoneNumber = "+8801800112233";
-      } else {
-        const match = clean.match(/(?:\+?880|0)1[3-9]\d{8}/);
-        if (match) {
-          contactName = "অজ্ঞাত নাম্বার";
-          phoneNumber = match[0];
-        }
-      }
+    if (!spokenPhone && !dbMatch) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `"${rawTarget}" নামে কোনো সেভ করা কন্টাক্ট বা বৈধ ফোন নাম্বার পাওয়া যায়নি। সঠিক নাম্বার বলুন অথবা ফোন থেকে কন্টাক্ট সিঙ্ক করুন।`
+        },
+        { status: 404 }
+      );
     }
+
+    const contactName = dbMatch ? dbMatch.nameBangla || dbMatch.name : spokenPhone!;
+    const phoneNumber = spokenPhone || dbMatch!.phone;
 
     return NextResponse.json({
       success: true,
       data: {
         id: `call-${Date.now()}`,
-        caller: "স্যার",
+        caller: "ইয়াসিন স্যার",
         contactName,
         phoneNumber,
         status: "connected",
         startedAt: new Date().toISOString(),
         method: "web-bridge",
-        message: `মোবাইল ব্রিজের মাধ্যমে ${contactName} (${phoneNumber})-এ কল ডায়াল করা হচ্ছে।`
+        message: `নম্বর প্রস্তুত: ${contactName} (${phoneNumber})। সরাসরি কল দিতে ব্যাকএন্ড ও মোবাইল ADB সংযুক্ত করুন।`
       }
     });
   } catch (error: any) {

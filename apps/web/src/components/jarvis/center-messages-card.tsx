@@ -13,56 +13,7 @@ export interface InboundChat {
   isUnread?: boolean;
 }
 
-const DEFAULT_CHATS: InboundChat[] = [
-  {
-    id: "chat-1",
-    sender: "Rai Zn",
-    platform: "facebook",
-    message: "জিহি, আসসালামু আলাইকুম, আমি 'সাবস্ক্রাইবার' বলছি...",
-    timeAgo: "১০ মি",
-    isUnread: true
-  },
-  {
-    id: "chat-2",
-    sender: "MONY KHAN",
-    platform: "facebook",
-    message: "জিহি, আসসালামু আলাইকুম, আমি 'সাবস্ক্রাইবার' বলছি...",
-    timeAgo: "১ঘ মি",
-    isUnread: true
-  },
-  {
-    id: "chat-3",
-    sender: "Md Yeasin Arafat",
-    platform: "facebook",
-    message: "জিহি, আসসালামু আলাইকুম ভাইয়া, আপনার প্রজেক্টের আপডেট দেখতে এলাম...",
-    timeAgo: "২ঘ মি",
-    isUnread: true
-  },
-  {
-    id: "chat-4",
-    sender: "Md Maruf Halder",
-    platform: "facebook",
-    message: "হ্যালো (Hey) ভাইয়া, নতুন কোনো এআই ফিচার কি রিলিজ হয়েছে?",
-    timeAgo: "৩ঘ মি",
-    isUnread: true
-  },
-  {
-    id: "chat-5",
-    sender: "MD Nahid Hasan",
-    platform: "facebook",
-    message: "জিহি, আসসালামু আলাইকুম, আমি আপনার সাথে কানেক্ট হতে চাই...",
-    timeAgo: "৪ঘ মি",
-    isUnread: true
-  },
-  {
-    id: "chat-6",
-    sender: "Hasanuzzaman Abid (TUF)",
-    platform: "facebook",
-    message: "জিহি, আসসালামু আলাইকুম, টিমের প্রজেক্ট মিটিং কখন হবে?",
-    timeAgo: "৭ঘ মি",
-    isUnread: true
-  }
-];
+const DEFAULT_CHATS: InboundChat[] = [];
 
 interface Props {
   isOpen: boolean;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeEvaluateMath } from "@/lib/security/safe-eval";
 import {
+  extractPhoneNumberFromSpeech,
   findLocalDbContact,
   generateLiveAIReply,
   getActiveWebModel,
@@ -246,18 +247,35 @@ export async function POST(req: NextRequest) {
       clean.includes("লিঙ্কডইন")
     ) {
       const dbMsgs = getLocalDbMessages();
-      const topSenders = Array.from(new Set(dbMsgs.map((m) => m.senderName))).slice(0, 3);
-      const sendersSummary = topSenders.length > 0 ? topSenders.join(", ") : "তানভীর আহমেদ ও নাফিসা রহমান";
-      reply = isBengali
-        ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত ইনবক্সে মোট ${dbMsgs.length}টি বার্তা রয়েছে। ${sendersSummary} যোগাযোগ করেছেন।`
-        : `Sir, you have ${dbMsgs.length} messages in your connected inbox from ${topSenders.join(", ") || "your contacts"}.`;
+      if (dbMsgs.length === 0) {
+        reply = isBengali
+          ? "জি ইয়াসিন স্যার, আপনার মঙ্গোডিবি ডাটাবেসে এখনো কোনো রিয়েল ইনকামিং মেসেজ সংরক্ষিত নেই। আপনার মোবাইল ADB দিয়ে Messenger ও WhatsApp নোটিফিকেশন সিঙ্ক করুন।"
+          : "Sir, there are currently no real incoming messages in your database. Sync your mobile notifications or connect Messenger/WhatsApp bridge.";
+      } else {
+        const filteredMsgs = clean.includes("whatsapp") || clean.includes("হোয়াটসঅ্যাপ")
+          ? dbMsgs.filter((m) => m.platform === "whatsapp")
+          : clean.includes("messenger") || clean.includes("মেসেঞ্জার") || clean.includes("facebook") || clean.includes("ফেসবুক")
+          ? dbMsgs.filter((m) => m.platform === "messenger" || m.platform === "facebook")
+          : dbMsgs;
+        if (filteredMsgs.length === 0) {
+          reply = isBengali
+            ? "জি ইয়াসিন স্যার, এই প্ল্যাটফর্মে এখনো কোনো নতুন মেসেজ আসেনি।"
+            : "Sir, there are no new messages on this platform yet.";
+        } else {
+          const uniqueSenders = Array.from(new Set(filteredMsgs.map((m) => m.senderName))).slice(0, 4);
+          reply = isBengali
+            ? `জি ইয়াসিন স্যার, আপনার ইনবক্সে মোট ${filteredMsgs.length}টি রিয়েল বার্তা রয়েছে। বার্তা পাঠিয়েছেন: ${uniqueSenders.join(", ")}। সর্বশেষ ${filteredMsgs[0]!.senderName} লিখেছেন: "${filteredMsgs[0]!.messageText}"`
+            : `Sir, you have ${filteredMsgs.length} real messages from ${uniqueSenders.join(", ")}. Latest from ${filteredMsgs[0]!.senderName}: "${filteredMsgs[0]!.messageText}"`;
+        }
+      }
     }
-    // 7.5. Mobile Phone Call to Contact or Number
+    // 7.5. Mobile Phone Call to Contact or ANY Spoken Number
     else if (
       !clean.includes("মেসেজ") &&
       !clean.includes("message") &&
       !clean.includes("মেসেঞ্জার") &&
       (clean.includes("call") ||
+        clean.includes("কল দেও") ||
         clean.includes("কল দাও") ||
         clean.includes("কল করো") ||
         clean.includes("ফোন দাও") ||
@@ -267,53 +285,36 @@ export async function POST(req: NextRequest) {
         clean.includes("dial") ||
         clean.includes("secure link"))
     ) {
+      const spokenPhone = extractPhoneNumberFromSpeech(effectiveText);
       const cleanedTarget = clean
-        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
+        .replace(/মোবাইলে|মোবাইল দিয়ে|এই নাম্বারে|নাম্বারে|নম্বরে|কল দেও|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
         .replace(/\s+কে(?=\s|$)/g, " ")
         .replace(/কে$/g, "")
         .replace(/\s+/g, " ")
         .trim();
 
-      const dbMatch = findLocalDbContact(cleanedTarget || clean);
-      let targetName = dbMatch ? dbMatch.nameBangla || dbMatch.name : "ভাবি";
-      let targetPhone = dbMatch ? dbMatch.phone : "+8801700000000";
+      const dbMatch = findLocalDbContact(spokenPhone || cleanedTarget || clean);
+      if (!spokenPhone && !dbMatch) {
+        actionType = "general";
+        reply = isBengali
+          ? `দুঃখিত ইয়াসিন স্যার, "${cleanedTarget || text}" নামে কোনো কন্টাক্ট বা বৈধ ফোন নাম্বার পাওয়া যায়নি। দয়া করে সঠিক নাম্বারটি বলুন অথবা মোবাইল থেকে কন্টাক্ট সিঙ্ক করুন।`
+          : `Sorry Yeasin Sir, I couldn't find that contact or valid phone number. Please speak the digits or sync your mobile phonebook.`;
+      } else {
+        const targetName = dbMatch ? dbMatch.nameBangla || dbMatch.name : spokenPhone!;
+        const targetPhone = spokenPhone || dbMatch!.phone;
 
-      if (!dbMatch) {
-        if (clean.includes("তানভীর") || clean.includes("tanvir")) {
-          targetName = "তানভীর আহমেদ";
-          targetPhone = "+8801812345678";
-        } else if (clean.includes("মা") || clean.includes("mom")) {
-          targetName = "মা";
-          targetPhone = "+8801711223344";
-        } else if (clean.includes("বাবা") || clean.includes("father")) {
-          targetName = "বাবা";
-          targetPhone = "+8801711998877";
-        } else if (clean.includes("নাফিসা") || clean.includes("nafisa")) {
-          targetName = "নাফিসা রহমান";
-          targetPhone = "+8801912345678";
-        } else if (clean.includes("ছোট ভাই") || clean.includes("brother")) {
-          targetName = "ছোট ভাই";
-          targetPhone = "+8801755667788";
-        } else {
-          const numMatch = text.match(/(?:\+?880|0)1[3-9]\d{8}/);
-          if (numMatch) {
-            targetName = "অজ্ঞাত নাম্বার";
-            targetPhone = numMatch[0];
-          }
-        }
+        actionType = "call";
+        actionPayload = {
+          contactName: targetName,
+          phoneNumber: targetPhone,
+          method: "web-bridge",
+          status: "connected"
+        };
+
+        reply = isBengali
+          ? `জি ইয়াসিন স্যার, ${targetName} (${targetPhone}) নাম্বারে কল ডায়াল করা হচ্ছে...`
+          : `Yes Yeasin Sir, dialing ${targetName} (${targetPhone})...`;
       }
-
-      actionType = "call";
-      actionPayload = {
-        contactName: targetName,
-        phoneNumber: targetPhone,
-        method: "adb-call",
-        status: "connected"
-      };
-
-      reply = isBengali
-        ? `জি ইয়াসিন স্যার, আপনার সংযুক্ত মোবাইল দিয়ে ${targetName} (${targetPhone}) নাম্বারে কল দেওয়া হচ্ছে...`
-        : `Yes Yeasin Sir, dialing ${targetName} (${targetPhone}) on your connected mobile phone...`;
     }
     // 8. Live AI Reasoning via Gemini / Claude -> Wikipedia fallback
     else {

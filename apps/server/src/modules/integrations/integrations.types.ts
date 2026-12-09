@@ -13,7 +13,18 @@ export interface UserProfileIdentity {
 
 export interface ConnectedAccountConfig {
   id: string;
-  platform: "facebook" | "linkedin" | "whatsapp" | "instagram" | "gmail" | "youtube" | "twitter" | "spotify" | "telegram";
+  platform:
+    | "messenger"
+    | "facebook"
+    | "linkedin"
+    | "whatsapp"
+    | "instagram"
+    | "gmail"
+    | "youtube"
+    | "twitter"
+    | "spotify"
+    | "telegram"
+    | (string & {});
   name: string;
   displayName: string;
   username: string;

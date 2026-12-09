@@ -16,9 +16,9 @@ interface Props {
 export default function LyraSecureLinkCall({
   isOpen,
   onClose,
-  callerName = "স্যার",
-  receiverName = "ভাবি",
-  phoneNumber = "+880 1700-000000",
+  callerName = "ইয়াসিন স্যার",
+  receiverName = "মোবাইল কন্টাক্ট",
+  phoneNumber = "",
   deviceModel = "Android Mobile • Connected"
 }: Props) {
   const [seconds, setSeconds] = useState(1);
@@ -165,7 +165,7 @@ export default function LyraSecureLinkCall({
               </svg>
             </div>
 
-            {/* Right Profile: ভাবি (Bhabi) */}
+            {/* Right Profile */}
             <div className="flex flex-col items-center gap-3">
               <div className="relative">
                 {/* Glowing Green Neon Outer Ring */}

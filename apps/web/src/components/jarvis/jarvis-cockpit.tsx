@@ -71,19 +71,19 @@ export default function JarvisCockpit({
     phone: string;
     deviceModel?: string;
   }>({
-    name: "ভাবি",
-    phone: "+880 1700-000000",
-    deviceModel: "Android Mobile Bridge • Connected"
+    name: "মোবাইল কল",
+    phone: "",
+    deviceModel: "Android Mobile Bridge"
   });
 
   useEffect(() => {
     const handleCallEvent = (e: any) => {
       const detail = e.detail;
-      if (detail) {
+      if (detail && detail.phoneNumber) {
         setActiveCallTarget({
-          name: detail.contactName || "মোবাইল কন্টাক্ট",
-          phone: detail.phoneNumber || "+880 1700-000000",
-          deviceModel: "Android Mobile • Connected"
+          name: detail.contactName || detail.phoneNumber,
+          phone: detail.phoneNumber,
+          deviceModel: detail.method === "adb-call" ? "Android ADB • Calling" : "Android Mobile Bridge"
         });
         setIsSecureCallOpen(true);
       }
@@ -190,40 +190,43 @@ export default function JarvisCockpit({
       !clean.includes("মেসেঞ্জার") &&
       (clean.includes("call") ||
         clean.includes("কল দাও") ||
+        clean.includes("কল দেও") ||
         clean.includes("কল করো") ||
         clean.includes("ফোন দাও") ||
+        clean.includes("ফোন দেও") ||
         clean.includes("ফোন করো") ||
         clean.includes("ফোন লাগাও") ||
         clean.includes("ডায়াল") ||
         clean.includes("dial") ||
         clean.includes("secure link"))
     ) {
-      const targetQuery = clean
+      const targetQuery = prompt
         .replace(/^(?:(?:hey|hi|hello|হে|হেই|হাই|হ্যালো)\s+)?(?:lyra|লায়রা|লায়রা)[,!?:।\s]*/gi, "")
-        .replace(/মোবাইলে|মোবাইল দিয়ে|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
+        .replace(/মোবাইলে|মোবাইল দিয়ে|এই নাম্বারে|নাম্বারে|নম্বরে|কল দেও|কল দাও|কল করো|ফোন দাও|ফোন করো|ফোন লাগাও|ডায়াল করো|ডায়াল|dial|call|একটা|আমার|প্লিজ|please/gi, " ")
         .replace(/\s+কে(?=\s|$)/g, " ")
         .replace(/কে$/g, "")
         .replace(/\s+/g, " ")
         .trim();
 
-      fetch("/api/device/call", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target: targetQuery || "ভাবি" })
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data?.success && data.data) {
-            setActiveCallTarget({
-              name: data.data.contactName || "ভাবি",
-              phone: data.data.phoneNumber || "+880 1700-000000",
-              deviceModel: "Android Mobile • Connected"
-            });
-          }
+      if (targetQuery) {
+        fetch("/api/device/call", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target: targetQuery })
         })
-        .catch(() => {});
-
-      setIsSecureCallOpen(true);
+          .then((res) => res.json())
+          .then((data) => {
+            if (data?.success && data.data) {
+              setActiveCallTarget({
+                name: data.data.contactName || data.data.phoneNumber,
+                phone: data.data.phoneNumber,
+                deviceModel: data.data.method === "adb-call" ? "Android ADB • Calling" : "Android Mobile Bridge"
+              });
+              setIsSecureCallOpen(true);
+            }
+          })
+          .catch(() => {});
+      }
     } else if (clean.includes("mobile") || clean.includes("মোবাইল") || clean.includes("phone") || clean.includes("ফোন")) {
       setIsMobileModalOpen(true);
     } else if (clean.includes("social") || clean.includes("ফেসবুক") || clean.includes("লিঙ্কডইন")) {

@@ -38,12 +38,15 @@ export default function MobilePhoneModal({ isOpen, onClose, onInitiateCall }: Pr
   const [customNumber, setCustomNumber] = useState("");
   const [wirelessIp, setWirelessIp] = useState("192.168.");
   const [isConnecting, setIsConnecting] = useState(false);
+  const [isSyncingContacts, setIsSyncingContacts] = useState(false);
+  const [newContactName, setNewContactName] = useState("");
+  const [newContactPhone, setNewContactPhone] = useState("");
   const [connectMessage, setConnectMessage] = useState<string | null>(null);
   const [deviceInfo, setDeviceInfo] = useState({
-    model: "Android Smartphone Bridge",
-    status: "connected",
-    connectionMethod: "usb",
-    batteryLevel: 94
+    model: "No Physical Phone Connected",
+    status: "disconnected",
+    connectionMethod: "wifi",
+    batteryLevel: 0
   });
 
   // Fetch contacts and device status on open
@@ -94,6 +97,55 @@ export default function MobilePhoneModal({ isOpen, onClose, onInitiateCall }: Pr
       setConnectMessage("সার্ভারে ওয়্যারলেস রিকোয়েস্ট পাঠানো যায়নি");
     } finally {
       setIsConnecting(false);
+    }
+  };
+
+  const handleSyncPhonebook = async () => {
+    setIsSyncingContacts(true);
+    setConnectMessage(null);
+    cyberAudio.playNodeClick();
+    try {
+      const res = await fetch("/api/device/sync-contacts", { method: "POST" });
+      const data = await res.json();
+      setConnectMessage(data.message || "কন্টাক্ট সিঙ্ক সম্পন্ন।");
+      if (data.success) {
+        const cRes = await fetch("/api/device/contacts");
+        const cData = await cRes.json();
+        if (cData?.success && Array.isArray(cData.data)) setContacts(cData.data);
+      }
+    } catch {
+      setConnectMessage("সার্ভার (port 5000) চালু নেই—কন্টাক্ট সিঙ্ক ব্যর্থ।");
+    } finally {
+      setIsSyncingContacts(false);
+    }
+  };
+
+  const handleSaveContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newContactName.trim() || !newContactPhone.trim()) return;
+    cyberAudio.playNodeClick();
+    try {
+      const res = await fetch("/api/device/contacts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newContactName.trim(),
+          nameBangla: newContactName.trim(),
+          phone: newContactPhone.trim(),
+          relationship: "Saved Contact"
+        })
+      });
+      const data = await res.json();
+      if (data?.success && data.data) {
+        setContacts((prev) => [data.data, ...prev]);
+        setNewContactName("");
+        setNewContactPhone("");
+        setConnectMessage("নতুন কন্টাক্ট MongoDB-তে সংরক্ষিত হয়েছে।");
+      } else {
+        setConnectMessage(data?.message || "কন্টাক্ট সেভ করা যায়নি।");
+      }
+    } catch {
+      setConnectMessage("কন্টাক্ট সেভ করা যায়নি।");
     }
   };
 
@@ -239,9 +291,17 @@ export default function MobilePhoneModal({ isOpen, onClose, onInitiateCall }: Pr
 
             {/* Synced Contacts Phonebook */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-gray-200 flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-gray-200 flex items-center gap-2">
                   <span>মোবাইল ফোনবুক কন্টাক্টস ({filteredContacts.length})</span>
+                  <button
+                    type="button"
+                    onClick={handleSyncPhonebook}
+                    disabled={isSyncingContacts}
+                    className="rounded-lg bg-cyan-500/20 border border-cyan-500/40 px-2 py-0.5 text-[10px] font-semibold text-cyan-300 hover:bg-cyan-500/30 transition"
+                  >
+                    {isSyncingContacts ? "সিঙ্ক হচ্ছে..." : "ফোন থেকে কন্টাক্ট সিঙ্ক"}
+                  </button>
                 </span>
 
                 {/* Search Bar */}
@@ -257,8 +317,36 @@ export default function MobilePhoneModal({ isOpen, onClose, onInitiateCall }: Pr
                 </div>
               </div>
 
-              {/* Contact Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1">
+              {/* Add Real Contact to MongoDB */}
+              <form onSubmit={handleSaveContact} className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={newContactName}
+                  onChange={(e) => setNewContactName(e.target.value)}
+                  placeholder="নাম (যেমন: কোকো)"
+                  className="flex-1 min-w-[120px] rounded-xl bg-black/60 border border-white/10 px-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-emerald-400"
+                />
+                <input
+                  type="tel"
+                  value={newContactPhone}
+                  onChange={(e) => setNewContactPhone(e.target.value)}
+                  placeholder="নাম্বার (যেমন: 017...)"
+                  className="flex-1 min-w-[130px] rounded-xl bg-black/60 border border-white/10 px-3 py-1.5 text-xs text-white placeholder-gray-500 font-mono focus:outline-none focus:border-emerald-400"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 text-xs font-semibold transition"
+                >
+                  + সেভ করুন
+                </button>
+              </form>
+
+              {filteredContacts.length === 0 ? (
+                <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] text-center text-xs text-gray-400">
+                  এখনো কোনো কন্টাক্ট নেই। উপরে নাম্বার লিখে সেভ করুন অথবা ফোন কানেক্ট করে <b>&quot;ফোন থেকে কন্টাক্ট সিঙ্ক&quot;</b> বাটনে চাপুন।
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[220px] overflow-y-auto pr-1">
                 {filteredContacts.map((c) => (
                   <div
                     key={c.id}
@@ -293,7 +381,8 @@ export default function MobilePhoneModal({ isOpen, onClose, onInitiateCall }: Pr
                     </button>
                   </div>
                 ))}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Help / Instructions for Android Mobile Connection */}
@@ -303,7 +392,7 @@ export default function MobilePhoneModal({ isOpen, onClose, onInitiateCall }: Pr
                 <span>আপনার মোবাইল ফোন কানেক্ট করার নিয়ম:</span>
               </div>
               <p>১. আপনার অ্যান্ড্রয়েড মোবাইলের <b>Settings &gt; Developer Options</b> থেকে <b>USB Debugging</b> চালু করে USB কেবল বা একই ওয়াইফাইতে কানেক্ট করুন।</p>
-              <p>২. এরপর লায়রাকে ভয়েসে বলুন: <i>“লায়রা, তানভীরকে কল দাও”</i> বা <i>“মাকে ফোন করো”</i> — লায়রা সাথে সাথে আপনার ফোন দিয়ে সরাসরি কল ডায়াল করে দেবে।</p>
+              <p>২. এরপর লায়রাকে ভয়েসে বলুন: <i>“আমার ০১৭১২৩৪৫৬৭৮ এই নাম্বারে কল দেও”</i> অথবা সেভ করা কন্টাক্টের নাম বলুন — লায়রা আপনার ফোন দিয়ে সরাসরি কল ডায়াল করে দেবে।</p>
             </div>
           </div>
         </motion.div>

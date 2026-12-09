@@ -26,6 +26,16 @@ export class DeviceController {
     res.json(result);
   }
 
+  public async syncContacts(_req: Request, res: Response): Promise<void> {
+    const result = await deviceService.syncContactsFromAdb();
+    res.json(result);
+  }
+
+  public async syncNotifications(_req: Request, res: Response): Promise<void> {
+    const result = await deviceService.syncNotificationsFromAdb();
+    res.json(result);
+  }
+
   public async getContacts(_req: Request, res: Response): Promise<void> {
     const contacts = await deviceService.getContactsAsync();
     res.json({ success: true, data: contacts });
@@ -58,8 +68,15 @@ export class DeviceController {
       res.status(400).json({ success: false, message: "Target contact name or phone number is required" });
       return;
     }
-    const session = await deviceService.initiateCall(target);
-    res.json({ success: true, data: session });
+    try {
+      const session = await deviceService.initiateCall(target);
+      res.json({ success: true, data: session });
+    } catch (error: any) {
+      res.status(404).json({
+        success: false,
+        message: error?.message || "Contact or phone number not found"
+      });
+    }
   }
 
   public async endCall(_req: Request, res: Response): Promise<void> {
